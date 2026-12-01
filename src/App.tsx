@@ -1,5 +1,7 @@
 import React, {
-    type MutableRefObject,
+    lazy,
+    type RefObject,
+    Suspense,
     useEffect,
     useLayoutEffect,
     useRef,
@@ -10,7 +12,6 @@ import Dashboard from "./components/Dashboard";
 import FooterStats from "./components/FooterStats";
 import HeaderBar from "./components/HeaderBar";
 import { PWAPrompt } from "./components/PWAPrompt";
-import SettingsPanel from "./components/SettingsPanel";
 import { SnackbarProvider, useSnackbar } from "./components/snackbar";
 import { BackgroundLayer, ForegroundLayer } from "./components/TerminalUI";
 import { MikuDecorations } from "./components/themes";
@@ -36,12 +37,14 @@ import { parseStoredSettings } from "./utils/settings";
 import { applyThemeToRoot } from "./utils/themeDom";
 import { runViewTransition } from "./utils/viewTransition";
 
+const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
+
 function SettingsPersistence({
     settings,
     pendingMusicConfigFeedbackRef,
 }: {
     settings: Settings;
-    pendingMusicConfigFeedbackRef: MutableRefObject<boolean>;
+    pendingMusicConfigFeedbackRef: RefObject<boolean>;
 }) {
     const snackbar = useSnackbar();
 
@@ -257,10 +260,12 @@ const App: React.FC = () => {
             <div className="h-[100dvh] bg-theme-base text-theme-text font-ui-sans selection:bg-theme-primary selection:text-theme-base flex flex-col overflow-hidden transition-colors duration-500 relative cursor-default">
                 <BackgroundLayer theme={settings.theme} />
 
-                <MikuDecorations
-                    theme={settings.theme}
-                    footerHeight={footerHeight}
-                />
+                {settings.theme === ThemePreset.MIKU && (
+                    <MikuDecorations
+                        theme={settings.theme}
+                        footerHeight={footerHeight}
+                    />
+                )}
 
                 <ForegroundLayer theme={settings.theme} />
 
@@ -284,18 +289,22 @@ const App: React.FC = () => {
                     }}
                 >
                     {currentView === View.SETTINGS && (
-                        <SettingsPanel
-                            settings={settings}
-                            tempMusicConfig={tempMusicConfig}
-                            onSettingsChange={setSettings}
-                            onThemeChange={handleThemeChange}
-                            onMusicConfigChange={handleMusicConfigChange}
-                            onApplyMusicConfig={applyMusicConfig}
-                            onResetMusicConfig={() =>
-                                setTempMusicConfig(DEFAULT_SETTINGS.musicConfig)
-                            }
-                            t={t}
-                        />
+                        <Suspense fallback={null}>
+                            <SettingsPanel
+                                settings={settings}
+                                tempMusicConfig={tempMusicConfig}
+                                onSettingsChange={setSettings}
+                                onThemeChange={handleThemeChange}
+                                onMusicConfigChange={handleMusicConfigChange}
+                                onApplyMusicConfig={applyMusicConfig}
+                                onResetMusicConfig={() =>
+                                    setTempMusicConfig(
+                                        DEFAULT_SETTINGS.musicConfig,
+                                    )
+                                }
+                                t={t}
+                            />
+                        </Suspense>
                     )}
                     <div
                         className={

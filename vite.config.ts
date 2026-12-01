@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
@@ -17,9 +19,148 @@ const themeBootstrap = (): Plugin => ({
     ],
 });
 
+const SRC_DIR = resolve(import.meta.dirname, "src");
+
+const collectUsedRemixIcons = (
+    dir: string,
+    icons = new Set<string>(),
+): Set<string> => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = join(dir, entry.name);
+        if (entry.isDirectory()) {
+            collectUsedRemixIcons(fullPath, icons);
+        } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
+            const content = readFileSync(fullPath, "utf8");
+            for (const match of content.matchAll(/\bri-[a-z0-9-]+/g)) {
+                icons.add(match[0]);
+            }
+        }
+    }
+    return icons;
+};
+
+/** 裁剪未使用的 RemixIcon 规则并移除字体 CSS 中的旧格式回退 */
+const optimizeFontAndIconCss = (): Plugin => {
+    let usedIcons: Set<string> | null = null;
+
+    return {
+        name: "optimize-font-and-icon-css",
+        enforce: "pre",
+        buildStart() {
+            usedIcons = collectUsedRemixIcons(SRC_DIR);
+        },
+        transform(code, id) {
+            const normalized = id.replaceAll("\\", "/");
+            if (normalized.endsWith("/remixicon/fonts/remixicon.css")) {
+                const icons = usedIcons ?? collectUsedRemixIcons(SRC_DIR);
+                const woff2Only = code.replace(
+                    /@font-face\s*\{[\s\S]*?\}/,
+                    (block) => {
+                        const woff2 = block.match(
+                            /url\([^)]*\.woff2[^)]*\)\s*format\(["']woff2["']\)/,
+                        );
+                        if (!woff2) return block;
+                        return `@font-face {\n  font-family: "remixicon";\n  src: ${woff2[0]};\n  font-display: swap;\n}`;
+                    },
+                );
+                const pruned = woff2Only.replace(
+                    /\.(ri-[a-z0-9-]+):before\s*\{[^}]*\}\r?\n?/g,
+                    (rule, name: string) => (icons.has(name) ? rule : ""),
+                );
+                return { code: pruned, map: null };
+            }
+            if (
+                normalized.includes("/@fontsource/") &&
+                normalized.endsWith(".css")
+            ) {
+                const woff2Only = code.replace(
+                    /,\s*url\([^)]+\.woff\)\s*format\(['"]woff['"]\)/g,
+                    "",
+                );
+                return woff2Only === code
+                    ? null
+                    : { code: woff2Only, map: null };
+            }
+            return null;
+        },
+    };
+};
+
+const CJK_FAMILIES: Array<[string, string]> = [
+    ["CN", "Noto Sans SC"],
+    ["TW", "Noto Sans TC"],
+    ["JA", "Noto Sans JP"],
+    ["KO", "Noto Sans KR"],
+];
+
+/** 注入首屏 LCP 字体预加载与按语言提前预加载 CJK 字体 CSS 的内联脚本 */
+const lcpPreloadPlugin = (): Plugin => ({
+    name: "lcp-preload",
+    transformIndexHtml: {
+        order: "post",
+        handler(_html, ctx) {
+            if (!ctx.bundle) return [];
+            const tags: Array<{
+                tag: string;
+                attrs?: Record<string, string | boolean>;
+                children?: string;
+                injectTo: "head";
+            }> = [];
+
+            const cjkMap: Record<string, string[]> = {};
+            for (const [fileName, item] of Object.entries(ctx.bundle)) {
+                if (item.type !== "asset") continue;
+                if (
+                    /^assets\/jetbrains-mono-latin-700-normal-.*\.woff2$/.test(
+                        fileName,
+                    )
+                ) {
+                    tags.push({
+                        tag: "link",
+                        attrs: {
+                            rel: "preload",
+                            as: "font",
+                            type: "font/woff2",
+                            crossorigin: "",
+                            href: `/${fileName}`,
+                        },
+                        injectTo: "head",
+                    });
+                } else if (/^assets\/(400|700)-[^/]+\.css$/.test(fileName)) {
+                    const source =
+                        typeof item.source === "string"
+                            ? item.source
+                            : Buffer.from(item.source).toString("utf8");
+                    for (const [code, family] of CJK_FAMILIES) {
+                        if (source.includes(family)) {
+                            cjkMap[code] ??= [];
+                            cjkMap[code].push(`/${fileName}`);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (Object.keys(cjkMap).length > 0) {
+                const script = `(()=>{var m=${JSON.stringify(cjkMap)},l="";try{var s=JSON.parse(localStorage.getItem("origin_terminal_settings")||"null");if(s&&typeof s.language==="string"&&m[s.language])l=s.language}catch{}if(!l){var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<a.length;i++){var t=String(a[i]||"").toLowerCase().replace(/_/g,"-");if(t.startsWith("zh")){var r=t.split("-")[1]||"";l=/^(tw|hk|mo|hant)/.test(r)?"TW":"CN";break}if(t.startsWith("ja")){l="JA";break}if(t.startsWith("ko")){l="KO";break}}}(m[l]||[]).forEach(function(h){var e=document.createElement("link");e.rel="preload";e.as="style";e.crossOrigin="";e.href=h;document.head.appendChild(e)})})();`;
+                tags.push({
+                    tag: "script",
+                    children: script,
+                    injectTo: "head",
+                });
+            }
+
+            return tags;
+        },
+    },
+});
+
+// https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
         themeBootstrap(),
+        optimizeFontAndIconCss(),
+        lcpPreloadPlugin(),
         react(),
         babel({ presets: [reactCompilerPreset()] }),
         tailwindcss(),
