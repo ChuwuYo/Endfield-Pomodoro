@@ -21,15 +21,15 @@ const setup = (props: Record<string, unknown> = {}) => {
 describe("Input 增减按钮", () => {
     it("点下三角回调 -1，点上三角回调 +1", () => {
         const { onStep, decrement, increment } = setup();
-        fireEvent.click(decrement);
-        fireEvent.click(increment);
+        fireEvent.click(decrement!);
+        fireEvent.click(increment!);
         expect(onStep.mock.calls).toEqual([[-1], [1]]);
     });
 
     it("到 min 时禁用减号且不触发回调", () => {
         const { onStep, decrement } = setup({ value: 1 });
         expect(decrement).toBeDisabled();
-        fireEvent.click(decrement);
+        fireEvent.click(decrement!);
         expect(onStep).not.toHaveBeenCalled();
     });
 
@@ -40,8 +40,8 @@ describe("Input 增减按钮", () => {
 
     it("按钮不进 tab 序：键盘加减交给 input 的方向键", () => {
         const { decrement, increment } = setup();
-        expect(decrement.getAttribute("tabindex")).toBe("-1");
-        expect(increment.getAttribute("tabindex")).toBe("-1");
+        expect(decrement?.getAttribute("tabindex")).toBe("-1");
+        expect(increment?.getAttribute("tabindex")).toBe("-1");
     });
 
     it("没传 onStep 时不渲染按钮", () => {

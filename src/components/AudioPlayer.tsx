@@ -158,7 +158,7 @@ const AudioPlayer: React.FC<{
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
-            localPlayer.addFiles(Array.from(e.target.files));
+            void localPlayer.addFiles(Array.from(e.target.files));
         }
         e.target.value = "";
     };

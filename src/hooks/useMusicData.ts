@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { musicSourceKey } from "../config/musicConfig";
+import { type MusicConfig, musicSourceKey } from "../config/musicConfig";
 import { API_FETCH_DELAY_MS } from "../constants";
-import { MusicDataError } from "../types";
+import { MusicDataError, type MusicTrack } from "../types";
 import {
     fetchJsonWithTimeout,
     HttpError,
@@ -10,22 +10,9 @@ import {
 import { EmptyPlaylistError, getAdapters } from "../utils/musicApiAdapters";
 import { useRetryOnReconnect } from "./useRetryOnReconnect";
 
-export interface MusicTrack {
-    /** 歌曲唯一标识符。如果不可用，可能为空字符串。 */
-    id: string;
-    name: string;
-    artist: string;
-    url: string;
-    cover: string;
-    lrc: string;
-    theme?: string;
-}
+export type { MusicTrack };
 
-interface UseMusicDataProps {
-    server: string;
-    type: string;
-    id: string;
-}
+type UseMusicDataProps = MusicConfig;
 
 const withoutSignal = (fetchOptions?: RequestInit): RequestInit => {
     const safeFetchOptions = { ...(fetchOptions || {}) };
@@ -51,7 +38,7 @@ const fetchPlaylistFromAdapters = async (
     for (let i = 0; i < adapters.length; i += 1) {
         const adapterIndex = (adapterStartIndex + i) % adapters.length;
         const adapter = adapters[adapterIndex];
-        if (signal.aborted) return { ok: false, aborted: true };
+        if (!adapter || signal.aborted) return { ok: false, aborted: true };
 
         try {
             const url = adapter.buildUrl(params);
@@ -122,8 +109,9 @@ const fetchFallbackTrackUrl = async (
                 },
             );
             const tracks = adapter.parseResponse(data);
-            if (tracks.length > 0 && tracks[0].url) {
-                return tracks[0].url;
+            const firstUrl = tracks[0]?.url;
+            if (firstUrl) {
+                return firstUrl;
             }
         } catch (err) {
             if (signal?.aborted) return null;
@@ -219,12 +207,80 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
         [server, activeAdapterIndex],
     );
 
-    return {
-        audioList: hasSource ? audioList : [],
-        loading: hasSource ? loading : false,
-        error: hasSource ? error : null,
+    type UseMusicDataBase = {
+        retryWithNextAdapter: () => void;
+        activeAdapterIndex: number | null;
+        fetchTrackUrl: (
+            trackId: string,
+            signal?: AbortSignal,
+        ) => Promise<string | null>;
+    };
+    type UseMusicDataResult = UseMusicDataBase &
+        (
+            | {
+                  status: "idle";
+                  audioList: MusicTrack[];
+                  loading: false;
+                  error: null;
+              }
+            | {
+                  status: "loading";
+                  audioList: MusicTrack[];
+                  loading: true;
+                  error: null;
+              }
+            | {
+                  status: "error";
+                  audioList: MusicTrack[];
+                  loading: false;
+                  error: MusicDataError;
+              }
+            | {
+                  status: "ready";
+                  audioList: MusicTrack[];
+                  loading: false;
+                  error: null;
+              }
+        );
+
+    const base: UseMusicDataBase = {
         retryWithNextAdapter,
         activeAdapterIndex,
         fetchTrackUrl,
     };
+
+    if (!hasSource) {
+        return {
+            ...base,
+            status: "idle",
+            audioList: [],
+            loading: false,
+            error: null,
+        } satisfies UseMusicDataResult;
+    }
+    if (loading) {
+        return {
+            ...base,
+            status: "loading",
+            audioList,
+            loading: true,
+            error: null,
+        } satisfies UseMusicDataResult;
+    }
+    if (error !== null) {
+        return {
+            ...base,
+            status: "error",
+            audioList,
+            loading: false,
+            error,
+        } satisfies UseMusicDataResult;
+    }
+    return {
+        ...base,
+        status: "ready",
+        audioList,
+        loading: false,
+        error: null,
+    } satisfies UseMusicDataResult;
 };

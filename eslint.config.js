@@ -23,4 +23,16 @@ export default defineConfig([
             "no-console": ["warn", { allow: ["warn", "error"] }],
         },
     },
+    {
+        files: ["src/**/*.{ts,tsx}"],
+        languageOptions: {
+            parserOptions: {
+                projectService: true,
+                tsconfigRootDir: import.meta.dirname,
+            },
+        },
+        rules: {
+            "@typescript-eslint/no-floating-promises": "error",
+        },
+    },
 ]);

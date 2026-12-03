@@ -58,6 +58,7 @@ export const useModalA11y = (
 
             const first = items[0];
             const last = items[items.length - 1];
+            if (!first || !last) return;
             const active = document.activeElement;
             const activeInside =
                 active instanceof Node && container.contains(active);

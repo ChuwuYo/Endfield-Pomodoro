@@ -1,13 +1,22 @@
 import { getUiScale } from "./uiScale";
 
-export type AnchoredPopoverPlacement = {
-    top?: string;
-    bottom?: string;
-    left: string;
-    width: string;
-    maxHeight: string;
-    openBelow: boolean;
-};
+export type AnchoredPopoverPlacement =
+    | {
+          openBelow: true;
+          top: string;
+          bottom: "auto";
+          left: string;
+          width: string;
+          maxHeight: string;
+      }
+    | {
+          openBelow: false;
+          top: "auto";
+          bottom: string;
+          left: string;
+          width: string;
+          maxHeight: string;
+      };
 
 export type PlaceAnchoredPopoverOptions = {
     gap?: number;
@@ -87,8 +96,8 @@ export const applyAnchoredPopoverPlacement = (
     popover.style.position = "fixed";
     popover.style.margin = "0";
     popover.style.inset = "auto";
-    popover.style.top = placement.top ?? "auto";
-    popover.style.bottom = placement.bottom ?? "auto";
+    popover.style.top = placement.top;
+    popover.style.bottom = placement.bottom;
     popover.style.left = placement.left;
     popover.style.width = placement.width;
     popover.style.maxHeight = placement.maxHeight;

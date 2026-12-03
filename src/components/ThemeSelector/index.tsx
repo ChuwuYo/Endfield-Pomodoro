@@ -108,7 +108,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                     value={theme}
                     options={visibleOptions}
                     displayLabel={currentLabel}
-                    onChange={(value) => onThemeChange(value as ThemePreset)}
+                    onChange={onThemeChange}
                     className="flex-1 min-w-0"
                 />
             </div>

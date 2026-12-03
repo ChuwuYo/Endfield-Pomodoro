@@ -3,7 +3,6 @@ export const STORAGE_KEYS = {
     TASKS: "origin_terminal_tasks",
     SESSIONS: "origin_terminal_sessions",
     TOTAL_SECONDS: "origin_terminal_total_seconds",
-    CURRENT_SESSION_START: "origin_terminal_current_session_start",
     AUDIO_SOURCE: "origin_terminal_audio_source",
     AUDIO_VOLUME: "origin_terminal_audio_volume",
     AUDIO_PLAY_MODE: "origin_terminal_audio_play_mode",
@@ -35,7 +34,6 @@ export const MEDIA_SESSION_POSITION_DRIFT_SECONDS = 1;
 export const MS_PER_SECOND = 1000;
 export const SECONDS_PER_MINUTE = 60;
 export const SECONDS_PER_HOUR = 3600;
-export const MINUTES_PER_HOUR = 60;
 export const HOURLY_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 export const VISIBILITY_CHECK_MIN_INTERVAL_MS = 60 * 1000;
 export const SW_ACTIVATION_RELOAD_FALLBACK_MS = 3000;
@@ -51,5 +49,4 @@ export const MAX_DURATION_MINUTES = 180;
 
 export const SOUND_START_DURATION = 0.3;
 export const SOUND_END_DURATION = 0.5;
-export const SOUND_TICK_DURATION = 0.05;
 export const SOUND_START_RAMP = 0.1;

@@ -140,8 +140,8 @@
 
 ## Phase 5：单一事实来源、类型收紧与死代码清理
 
-- [ ] [P1] 消除构建与运行时双份配置：`vite.config.ts` 直接复用 `src/` 的 `MUSIC_API_URLS`、`STORAGE_KEYS` 与按需字体匹配辅助函数，且 `optimizeFontAndIconCss` 仅在 `apply: "build"` 阶段裁剪图标（`vite.config.ts:43-51, 145, 256-276`）。
-- [ ] [P1] `CustomSelect<T extends string>` 泛型化并收紧 `handleMusicConfigChange` / `UseMusicDataProps` 字面量联合类型；在 `tsconfig.app.json` 启用 `noUncheckedIndexedAccess`（`src/components/CustomSelect.tsx:3-17`、`src/App.tsx:132-140`、`tsconfig.app.json:19-26`）。
-- [ ] [P2] 将 `MusicTrack` 与 `Song` 合并进 `src/types.ts`（消除 `utils/` 反向依赖 `hooks/`）；将 `useMusicData` 返回态、`TimerPayload`、`AnchoredPopoverPlacement` 改为可辨识联合类型。
-- [ ] [P2] 删除死资源与死代码：`src/assets/images/Pomodoro.webp`、`STORAGE_KEYS.CURRENT_SESSION_START`、`MINUTES_PER_HOUR`、`SOUND_TICK_DURATION` 及 `"tick"` 分支、4 个未使用的 i18n 键（`SYSTEM_TIME`、`ONLINE_STREAM`、`TASKS_CLEARED`、`pwa_offline`）。
-- [ ] [P2] CI 改用只读 `biome ci .` 替代 `--write` + `git status`，并评估在 ESLint 启用 `@typescript-eslint/no-floating-promises`（`.github/workflows/ci.yml:41-45`、`eslint.config.js`）。
+- [x] [P1] 消除构建与运行时双份配置：`vite.config.ts` 直接复用 `src/` 的 `MUSIC_API_URLS`、`STORAGE_KEYS` 与按需字体匹配辅助函数，且 `optimizeFontAndIconCss` 仅在 `apply: "build"` 阶段裁剪图标（`vite.config.ts:43-51, 145, 256-276`）。
+- [x] [P1] `CustomSelect<T extends string>` 泛型化并收紧 `handleMusicConfigChange` / `UseMusicDataProps` 字面量联合类型；在 `tsconfig.app.json` 启用 `noUncheckedIndexedAccess`（`src/components/CustomSelect.tsx:3-17`、`src/App.tsx:132-140`、`tsconfig.app.json:19-26`）。
+- [x] [P2] 将 `MusicTrack` 与 `Song` 合并进 `src/types.ts`（消除 `utils/` 反向依赖 `hooks/`）；将 `useMusicData` 返回态、`TimerPayload`、`AnchoredPopoverPlacement` 改为可辨识联合类型。
+- [x] [P2] 删除死资源与死代码：`src/assets/images/Pomodoro.webp`、`STORAGE_KEYS.CURRENT_SESSION_START`、`MINUTES_PER_HOUR`、`SOUND_TICK_DURATION` 及 `"tick"` 分支、4 个未使用的 i18n 键（`SYSTEM_TIME`、`ONLINE_STREAM`、`TASKS_CLEARED`、`pwa_offline`）。
+- [x] [P2] CI 改用只读 `biome ci .` 替代 `--write` + `git status`，并评估在 ESLint 启用 `@typescript-eslint/no-floating-promises`（`.github/workflows/ci.yml:41-45`、`eslint.config.js`）。

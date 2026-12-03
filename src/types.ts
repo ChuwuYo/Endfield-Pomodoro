@@ -89,3 +89,14 @@ export interface Task {
     completed: boolean;
     createdAt: number;
 }
+
+export interface MusicTrack {
+    /** 歌曲唯一标识符。如果不可用，可能为空字符串。 */
+    id: string;
+    name: string;
+    artist: string;
+    url: string;
+    cover: string;
+    lrc: string;
+    theme?: string;
+}

@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { PlayMode } from "../types";
 
+const shuffleNumbers = (items: number[]): number[] => {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const a = arr[i];
+        const b = arr[j];
+        if (a !== undefined && b !== undefined) {
+            arr[i] = b;
+            arr[j] = a;
+        }
+    }
+    return arr;
+};
+
 export const useShuffle = (
     playlistLength: number,
     playMode: PlayMode,
@@ -11,12 +25,9 @@ export const useShuffle = (
 
     useEffect(() => {
         if (playMode === PlayMode.RANDOM && playlistLength > 0) {
-            const indices = Array.from({ length: playlistLength }, (_, i) => i);
-
-            for (let i = indices.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [indices[i], indices[j]] = [indices[j], indices[i]];
-            }
+            const indices = shuffleNumbers(
+                Array.from({ length: playlistLength }, (_, i) => i),
+            );
 
             queueMicrotask(() => setShuffledIndices(indices));
         } else {
@@ -41,26 +52,24 @@ export const useShuffle = (
         const nextPointer = shufflePointer + 1;
 
         if (nextPointer >= shuffledIndices.length) {
-            const newIndices = [...shuffledIndices];
-
-            for (let i = newIndices.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [newIndices[i], newIndices[j]] = [newIndices[j], newIndices[i]];
-            }
+            const newIndices = shuffleNumbers(shuffledIndices);
 
             // 避免首尾相接：如果新列表的第一首跟旧列表的最后一首一样，交换第一首和第二首
+            const first = newIndices[0];
+            const second = newIndices[1];
             if (
-                newIndices.length > 1 &&
-                newIndices[0] === shuffledIndices[shuffledIndices.length - 1]
+                first !== undefined &&
+                second !== undefined &&
+                first === shuffledIndices[shuffledIndices.length - 1]
             ) {
-                [newIndices[0], newIndices[1]] = [newIndices[1], newIndices[0]];
+                newIndices[0] = second;
+                newIndices[1] = first;
             }
 
             setShuffledIndices(newIndices);
-            return newIndices[0];
-        } else {
-            return shuffledIndices[nextPointer];
+            return newIndices[0] ?? 0;
         }
+        return shuffledIndices[nextPointer] ?? 0;
     }, [playlistLength, shuffledIndices, shufflePointer, currentIndex]);
 
     const getPrevRandomIndex = useCallback((): number => {
@@ -73,7 +82,7 @@ export const useShuffle = (
                 prevPointer = shuffledIndices.length - 1;
             }
 
-            return shuffledIndices[prevPointer];
+            return shuffledIndices[prevPointer] ?? 0;
         } else {
             let prevIndex;
             do {
@@ -95,7 +104,7 @@ export const useShuffle = (
             return -1;
         }
 
-        return shuffledIndices[nextPointer];
+        return shuffledIndices[nextPointer] ?? -1;
     }, [playlistLength, shuffledIndices, shufflePointer]);
 
     return {

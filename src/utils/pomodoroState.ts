@@ -6,6 +6,19 @@ export type PomodoroAdvanceResult = {
     nextSessionCount: number;
 };
 
+export type StoredTimerPayload =
+    | {
+          mode: TimerMode;
+          timeLeft: number;
+          isActive: true;
+          startTs: number;
+      }
+    | {
+          mode: TimerMode;
+          timeLeft: number;
+          isActive: false;
+          startTs: null;
+      };
 export type RestoredTimer = {
     mode?: TimerMode;
     timeLeft: number | null;

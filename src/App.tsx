@@ -20,7 +20,7 @@ import {
     ForegroundLayer,
 } from "./components/TerminalUI";
 import { Button, Icon, Panel } from "./components/ui";
-import { defaultMusicConfig } from "./config/musicConfig";
+import { defaultMusicConfig, type MusicConfig } from "./config/musicConfig";
 import { DEFAULT_THEME } from "./config/themes";
 import {
     SECONDS_PER_HOUR,
@@ -196,9 +196,9 @@ const App: React.FC = () => {
 
     const t = useTranslation(settings.language);
 
-    const handleMusicConfigChange = (
-        key: keyof Settings["musicConfig"],
-        value: string,
+    const handleMusicConfigChange = <K extends keyof MusicConfig>(
+        key: K,
+        value: MusicConfig[K],
     ) => {
         setTempMusicConfig((prev) => ({
             ...prev,

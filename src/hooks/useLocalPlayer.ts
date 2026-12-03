@@ -251,8 +251,8 @@ export const useLocalPlayer = (
             mountedRef.current &&
             tracksRef.current.some((track) => track.id === id);
 
-        if (isFirstLoad && initialTracks[startIndex]) {
-            const first = initialTracks[startIndex];
+        const first = initialTracks[startIndex];
+        if (isFirstLoad && first) {
             const metadata = await parseTrackTextMetadata(first.file, first.id);
             if (
                 isTrackAlive(metadata.id) &&

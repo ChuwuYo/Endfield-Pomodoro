@@ -3,7 +3,7 @@ import {
     MUSIC_API_URLS,
     PRIMARY_API_TIMEOUT_MS,
 } from "../constants";
-import type { MusicTrack } from "../hooks/useMusicData";
+import type { MusicTrack } from "../types";
 
 /**
  * 上游以 HTTP 200 返回空数组或 `{ error: ... }` 时抛出。

@@ -94,7 +94,7 @@ describe("useOnlinePlayer playlist shrink", () => {
         expect(created.length).toBeGreaterThan(0);
 
         act(() => {
-            created[0].dispatchEvent(new Event("canplay"));
+            created[0]?.dispatchEvent(new Event("canplay"));
         });
 
         expect(onTrackPlayable).toHaveBeenCalled();

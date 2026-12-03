@@ -3,10 +3,9 @@ import {
     SOUND_END_DURATION,
     SOUND_START_DURATION,
     SOUND_START_RAMP,
-    SOUND_TICK_DURATION,
 } from "../constants";
 
-type BeepType = "start" | "end" | "tick";
+type BeepType = "start" | "end";
 
 /** autoplay 拦截下 resume() 可能永不 settle，超时后跳过本次蜂鸣 */
 const AUDIO_CONTEXT_RESUME_TIMEOUT_MS = 200;
@@ -63,7 +62,7 @@ const resumeAudioContext = async (ctx: AudioContext): Promise<boolean> => {
     }
 };
 
-const playBeep = async (vol: number = 0.5, type: BeepType = "tick") => {
+const playBeep = async (vol: number, type: BeepType) => {
     // exponentialRamp 要求正数起点；非正音量无法发出有效蜂鸣
     if (!(vol > 0)) return;
 
@@ -101,7 +100,7 @@ const playBeep = async (vol: number = 0.5, type: BeepType = "tick") => {
             );
             osc.start(now);
             osc.stop(now + SOUND_START_DURATION);
-        } else if (type === "end") {
+        } else {
             osc.frequency.setValueAtTime(800, now);
             osc.frequency.exponentialRampToValueAtTime(
                 300,
@@ -114,15 +113,6 @@ const playBeep = async (vol: number = 0.5, type: BeepType = "tick") => {
             );
             osc.start(now);
             osc.stop(now + SOUND_END_DURATION);
-        } else {
-            osc.frequency.setValueAtTime(1000, now);
-            gain.gain.setValueAtTime(vol * 0.2, now);
-            gain.gain.exponentialRampToValueAtTime(
-                Math.min(0.001, vol * 0.01),
-                now + SOUND_TICK_DURATION,
-            );
-            osc.start(now);
-            osc.stop(now + SOUND_TICK_DURATION);
         }
     } catch {
         // 调度失败时 onended 不会触发，主动断开已连接节点

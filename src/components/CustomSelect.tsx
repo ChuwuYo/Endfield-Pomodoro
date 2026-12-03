@@ -1,15 +1,15 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./ui";
 
-interface Option {
-    value: string;
+interface Option<T extends string = string> {
+    value: T;
     label: string;
 }
 
-interface CustomSelectProps {
-    value: string;
-    options: Option[];
-    onChange: (value: string) => void;
+interface CustomSelectProps<T extends string = string> {
+    value: T;
+    options: Option<T>[];
+    onChange: (value: T) => void;
     className?: string;
     id?: string;
     "aria-labelledby"?: string;
@@ -17,7 +17,7 @@ interface CustomSelectProps {
     displayLabel?: string;
 }
 
-export const CustomSelect: React.FC<CustomSelectProps> = ({
+export const CustomSelect = <T extends string>({
     value,
     options,
     onChange,
@@ -25,7 +25,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     id,
     "aria-labelledby": ariaLabelledBy,
     displayLabel,
-}) => {
+}: CustomSelectProps<T>) => {
     const resolvedClassName = className ?? "";
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);

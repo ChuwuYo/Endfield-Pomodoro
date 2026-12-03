@@ -5,22 +5,15 @@ import {
     PRELOAD_DELAY_MS,
     RESUME_TIME_BUFFER_SECONDS,
 } from "../constants";
-import { PlayMode } from "../types";
+import { type MusicTrack, PlayMode } from "../types";
 import { useAudioEngine } from "./useAudioEngine";
 import { useRetryOnReconnect } from "./useRetryOnReconnect";
 import { useShuffle } from "./useShuffle";
 
-export interface Song {
-    id?: string;
-    name: string;
-    artist: string;
-    url: string;
-    cover: string;
-    lrc: string;
-}
+export type { MusicTrack as Song };
 
 export const useOnlinePlayer = (
-    playlist: Song[],
+    playlist: MusicTrack[],
     enabled: boolean = true,
     onTrackFix?: (
         index: number,

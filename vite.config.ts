@@ -5,6 +5,12 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { buildThemeBootstrapScript } from "./src/config/themeBootstrap";
+import { MUSIC_API_URLS, STORAGE_KEYS } from "./src/constants";
+import {
+    LAZY_THEME_NAMES,
+    ON_DEMAND_FONT_ASSET_RE,
+    ON_DEMAND_OTHER_ASSET_RE,
+} from "./src/utils/onDemandAssets";
 
 const themeBootstrap = (): Plugin => ({
     name: "endfield:theme-bootstrap",
@@ -20,6 +26,7 @@ const themeBootstrap = (): Plugin => ({
 /** 移除字体 CSS 中的旧格式 .woff 回退 */
 const optimizeFontAndIconCss = (): Plugin => ({
     name: "optimize-font-and-icon-css",
+    apply: "build",
     enforce: "pre",
     transform(code, id) {
         const normalized = id.replaceAll("\\", "/");
@@ -93,7 +100,7 @@ const lcpPreloadPlugin = (): Plugin => ({
             }
 
             if (Object.keys(cjkMap).length > 0) {
-                const script = `(()=>{var m=${JSON.stringify(cjkMap)},l="";try{var s=JSON.parse(localStorage.getItem("origin_terminal_settings")||"null");if(s&&typeof s.language==="string"&&m[s.language])l=s.language}catch{}if(!l){var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<a.length;i++){var t=String(a[i]||"").toLowerCase().replace(/_/g,"-");if(t.startsWith("zh")){var r=t.split("-")[1]||"";l=/^(tw|hk|mo|hant)/.test(r)?"TW":"CN";break}if(t.startsWith("ja")){l="JA";break}if(t.startsWith("ko")){l="KO";break}}}(m[l]||[]).forEach(function(h){var e=document.createElement("link");e.rel="preload";e.as="style";e.crossOrigin="";e.href=h;document.head.appendChild(e)})})();`;
+                const script = `(()=>{var m=${JSON.stringify(cjkMap)},l="";try{var s=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE_KEYS.SETTINGS)})||"null");if(s&&typeof s.language==="string"&&m[s.language])l=s.language}catch{}if(!l){var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<a.length;i++){var t=String(a[i]||"").toLowerCase().replace(/_/g,"-");if(t.startsWith("zh")){var r=t.split("-")[1]||"";l=/^(tw|hk|mo|hant)/.test(r)?"TW":"CN";break}if(t.startsWith("ja")){l="JA";break}if(t.startsWith("ko")){l="KO";break}}}(m[l]||[]).forEach(function(h){var e=document.createElement("link");e.rel="preload";e.as="style";e.crossOrigin="";e.href=h;document.head.appendChild(e)})})();`;
                 tags.push({
                     tag: "script",
                     children: script,
@@ -108,8 +115,13 @@ const lcpPreloadPlugin = (): Plugin => ({
 
 const AUDIO_META_CHUNK_RE =
     /[/\\]node_modules[/\\](music-metadata|strtok3|token-types|file-type|@tokenizer|peek-readable|uint8array-extras)[/\\]/;
-const LAZY_THEME_CHUNK_RE =
-    /[/\\]src[/\\]components[/\\]themes[/\\](origin|abyssal|neon|matrix|tactical|azure|miku)[/\\]/;
+const LAZY_THEME_CHUNK_RE = new RegExp(
+    `[/\\\\]src[/\\\\]components[/\\\\]themes[/\\\\](${LAZY_THEME_NAMES.join("|")})[/\\\\]`,
+);
+const MUSIC_API_HOST_RE = new RegExp(
+    `^https://(${MUSIC_API_URLS.map((u) => new URL(u).hostname.replaceAll(".", "\\.")).join("|")})/.*`,
+    "i",
+);
 
 // https://vitejs.dev/config/
 export default defineConfig(({ command }) => ({
@@ -214,13 +226,7 @@ export default defineConfig(({ command }) => ({
                 // 自托管字体 + 按需音频元数据解析/非默认主题资源移出预缓存，改运行时 CacheFirst
                 globIgnores: [
                     "**/on-demand-*",
-                    "**/origin-*.css",
-                    "**/abyssal-*.css",
-                    "**/neon-*.css",
-                    "**/matrix-*.css",
-                    "**/tactical-*.css",
-                    "**/azure-*.css",
-                    "**/miku-*.css",
+                    ...LAZY_THEME_NAMES.map((name) => `**/${name}-*.css`),
                     "**/MIKU1-*.webp",
                     "**/MIKULogo-*.svg",
                     "**/noto-sans-*.woff",
@@ -267,11 +273,7 @@ export default defineConfig(({ command }) => ({
                         },
                     },
                     {
-                        urlPattern: ({ sameOrigin, url }) =>
-                            sameOrigin &&
-                            url.pathname.startsWith("/assets/") &&
-                            (/\/(400|700)-[\w-]+\.css$/.test(url.pathname) ||
-                                /\.woff2$/.test(url.pathname)),
+                        urlPattern: ON_DEMAND_FONT_ASSET_RE,
                         handler: "CacheFirst",
                         options: {
                             cacheName: "on-demand-fonts",
@@ -284,16 +286,7 @@ export default defineConfig(({ command }) => ({
                         },
                     },
                     {
-                        urlPattern: ({ sameOrigin, url }) =>
-                            sameOrigin &&
-                            url.pathname.startsWith("/assets/") &&
-                            (/\/on-demand-(audio|theme)-/.test(url.pathname) ||
-                                /\/(origin|abyssal|neon|matrix|tactical|azure|miku)-[\w-]+\.css$/.test(
-                                    url.pathname,
-                                ) ||
-                                /\/(MIKU1-[\w-]+\.webp|MIKULogo-[\w-]+\.svg)$/.test(
-                                    url.pathname,
-                                )),
+                        urlPattern: ON_DEMAND_OTHER_ASSET_RE,
                         handler: "CacheFirst",
                         options: {
                             cacheName: "on-demand-assets",
@@ -308,8 +301,7 @@ export default defineConfig(({ command }) => ({
                     // 所有音乐 API 都必须绕过缓存：歌单内容会变，且请求靠查询参数区分，
                     // 而 ignoreURLParametersMatching 会忽略查询参数做匹配
                     {
-                        urlPattern:
-                            /^https:\/\/(api\.injahow\.cn|meting\.furwolf\.com|meting\.api\.418121\.xyz|meting\.jinghuashang\.cn)\/.*/i,
+                        urlPattern: MUSIC_API_HOST_RE,
                         handler: "NetworkOnly",
                     },
                 ],

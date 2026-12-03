@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import type { MusicConfig } from "../config/musicConfig";
 import { MAX_DURATION_MINUTES } from "../constants";
 import type { Settings } from "../types";
 import { Language } from "../types";
@@ -16,16 +17,18 @@ type SettingsPanelProps = {
     tempMusicConfig: Settings["musicConfig"];
     onSettingsChange: React.Dispatch<React.SetStateAction<Settings>>;
     onThemeChange: (theme: Settings["theme"]) => void;
-    onMusicConfigChange: (
-        key: keyof Settings["musicConfig"],
-        value: string,
+    onMusicConfigChange: <K extends keyof MusicConfig>(
+        key: K,
+        value: MusicConfig[K],
     ) => void;
     onApplyMusicConfig: () => void;
     onResetMusicConfig: () => void;
     t: ReturnType<typeof useTranslation>;
 };
 
-const getMusicPlatformOptions = (t: ReturnType<typeof useTranslation>) => [
+const getMusicPlatformOptions = (
+    t: ReturnType<typeof useTranslation>,
+): { value: MusicConfig["server"]; label: string }[] => [
     { value: "netease", label: t("PLATFORM_NETEASE") },
     { value: "tencent", label: t("PLATFORM_TENCENT") },
     { value: "kugou", label: t("PLATFORM_KUGOU") },
@@ -33,7 +36,9 @@ const getMusicPlatformOptions = (t: ReturnType<typeof useTranslation>) => [
     { value: "kuwo", label: t("PLATFORM_KUWO") },
 ];
 
-const getMusicTypeOptions = (t: ReturnType<typeof useTranslation>) => [
+const getMusicTypeOptions = (
+    t: ReturnType<typeof useTranslation>,
+): { value: MusicConfig["type"]; label: string }[] => [
     { value: "playlist", label: t("TYPE_PLAYLIST") },
 ];
 

@@ -1,4 +1,5 @@
 import { MANUAL_UPDATE_CHECK_TIMEOUT_MS } from "../constants";
+import { isOnDemandAssetPath, isOnDemandFontPath } from "./onDemandAssets";
 
 export type ManualUpdateCheckResult = "latest" | "found" | "offline" | "error";
 
@@ -92,19 +93,11 @@ export const checkForPwaUpdate = async (
 
 /** 按需字体资源：CJK 字族 CSS 与 woff2 分片（与 vite.config.ts 中的运行时缓存规则一致） */
 export const isOnDemandFontAsset = (url: URL): boolean =>
-    url.pathname.startsWith("/assets/") &&
-    (/\/(400|700)-[\w-]+\.css$/.test(url.pathname) ||
-        /\.woff2$/.test(url.pathname));
+    isOnDemandFontPath(url.pathname);
 
 /** 所有按需运行时缓存资源（字体 + 非默认主题 + 音频元数据解析） */
 export const isOnDemandAsset = (url: URL): boolean =>
-    isOnDemandFontAsset(url) ||
-    (url.pathname.startsWith("/assets/") &&
-        (/\/on-demand-(audio|theme)-/.test(url.pathname) ||
-            /\/(origin|abyssal|neon|matrix|tactical|azure|miku)-[\w-]+\.css$/.test(
-                url.pathname,
-            ) ||
-            /\/(MIKU1-[\w-]+\.webp|MIKULogo-[\w-]+\.svg)$/.test(url.pathname)));
+    isOnDemandAssetPath(url.pathname);
 
 /**
  * 首次安装时页面尚未受 SW 控制：SW 接管后重新请求一次已加载的按需字体资源，

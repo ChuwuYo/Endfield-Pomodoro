@@ -32,15 +32,15 @@ describe("track id recovery from real upstream payloads", () => {
             injahowPlaylistItem,
         ]);
 
-        expect(track.id).toBe("3322640395");
-        expect(track.name).toBe("ヨヅリナ - STUDY WITH MIKU ver. -");
+        expect(track?.id).toBe("3322640395");
+        expect(track?.name).toBe("ヨヅリナ - STUDY WITH MIKU ver. -");
     });
 
     it("recovers the song id from the i-meto signed url", () => {
         const [track] = metingAdapter.parseResponse([imetoPlaylistItem]);
 
-        expect(track.id).toBe("3406945542");
-        expect(track.name).toBe("三日月ステップ - STUDY WITH MIKU ver. -");
+        expect(track?.id).toBe("3406945542");
+        expect(track?.name).toBe("三日月ステップ - STUDY WITH MIKU ver. -");
     });
 
     it("prefers an explicit id field over the url derived one", () => {
@@ -48,7 +48,7 @@ describe("track id recovery from real upstream payloads", () => {
             { ...injahowPlaylistItem, id: "explicit" },
         ]);
 
-        expect(track.id).toBe("explicit");
+        expect(track?.id).toBe("explicit");
     });
 
     it("filters out unplayable tracks that have neither a valid url nor an id", () => {
@@ -149,13 +149,13 @@ describe("metingAdapter.parseResponse", () => {
             },
         ]);
 
-        expect(track.url).toBe(
+        expect(track?.url).toBe(
             "https://meting.jinghuashang.cn/?server=netease&type=url&id=1",
         );
-        expect(track.cover).toBe(
+        expect(track?.cover).toBe(
             "https://meting.jinghuashang.cn/?server=netease&type=pic&id=1",
         );
-        expect(track.lrc).toBe(
+        expect(track?.lrc).toBe(
             "https://meting.jinghuashang.cn/?server=netease&type=lrc&id=1",
         );
     });

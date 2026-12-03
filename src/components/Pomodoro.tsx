@@ -16,6 +16,7 @@ import {
     parseStoredTimerPayload,
     type RestoredTimer,
     resolveTimerEndAt,
+    type StoredTimerPayload,
 } from "../utils/pomodoroState";
 import {
     publishTimerTick,
@@ -27,13 +28,6 @@ import { Button, Icon, Panel } from "./ui";
 interface PomodoroProps {
     settings: Settings;
 }
-
-type TimerPayload = {
-    mode: TimerMode;
-    timeLeft: number;
-    isActive: boolean;
-    startTs?: number;
-};
 
 const durationSecondsForMode = (
     mode: TimerMode,
@@ -64,7 +58,7 @@ const readRestoredTimer = (): RestoredTimer | null => {
     }
 };
 
-const persistTimerPayload = (payload: TimerPayload): void => {
+const persistTimerPayload = (payload: StoredTimerPayload): void => {
     try {
         sessionStorage.setItem(STORAGE_KEYS.TIMER, JSON.stringify(payload));
     } catch (err) {
@@ -238,16 +232,20 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
 
     useEffect(() => {
         const flush = () => {
-            const active = isActiveRef.current;
-            const payload: TimerPayload = {
-                mode: modeRef.current,
-                timeLeft: timeLeftRef.current,
-                isActive: active,
-            };
-            if (active) {
-                // 快照语义：当前剩余 timeLeft，采样时刻为 now（恢复时再扣经过秒数）
-                payload.startTs = Date.now();
-            }
+            // 快照语义：当前剩余 timeLeft，采样时刻为 now（恢复时再扣经过秒数）
+            const payload: StoredTimerPayload = isActiveRef.current
+                ? {
+                      mode: modeRef.current,
+                      timeLeft: timeLeftRef.current,
+                      isActive: true,
+                      startTs: Date.now(),
+                  }
+                : {
+                      mode: modeRef.current,
+                      timeLeft: timeLeftRef.current,
+                      isActive: false,
+                      startTs: null,
+                  };
             persistTimerPayload(payload);
         };
         flush();
