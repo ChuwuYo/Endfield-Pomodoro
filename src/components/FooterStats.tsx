@@ -1,21 +1,14 @@
 import React from "react";
+import { useTimerStats } from "../hooks/useSessionStats";
 import { useTranslation } from "../utils/i18n";
 
 type FooterStatsProps = {
     footerRef: React.RefObject<HTMLElement | null>;
-    hours: number;
-    minutes: number;
-    seconds: number;
     t: ReturnType<typeof useTranslation>;
 };
 
-const FooterStats: React.FC<FooterStatsProps> = ({
-    footerRef,
-    hours,
-    minutes,
-    seconds,
-    t,
-}) => {
+const FooterStats: React.FC<FooterStatsProps> = ({ footerRef, t }) => {
+    const { hours, minutes, seconds } = useTimerStats();
     return (
         <footer
             ref={footerRef}

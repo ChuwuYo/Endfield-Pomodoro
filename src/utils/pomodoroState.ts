@@ -10,6 +10,7 @@ export type RestoredTimer = {
     mode?: TimerMode;
     timeLeft: number | null;
     isActive: boolean;
+    expired: boolean;
 };
 
 const TIMER_MODE_VALUES = new Set<string>(Object.values(TimerMode));
@@ -64,15 +65,20 @@ export const parseStoredTimerPayload = (
 
     let restoredTime: number | null = null;
     let restoredActive = false;
+    let expired = false;
 
     if (candidateTime != null) {
         let restored = candidateTime;
         if (candidateActive && candidateStart != null) {
-            const elapsed = Math.floor((now - candidateStart) / MS_PER_SECOND);
+            const elapsed = Math.max(
+                0,
+                Math.floor((now - candidateStart) / MS_PER_SECOND),
+            );
             restored = Math.max(0, candidateTime - elapsed);
         }
         restoredTime = restored;
         restoredActive = Boolean(candidateActive && restored > 0);
+        expired = Boolean(candidateActive && restored === 0);
     }
 
     if (candidateMode === undefined && restoredTime === null) return null;
@@ -81,6 +87,7 @@ export const parseStoredTimerPayload = (
         mode: candidateMode,
         timeLeft: restoredTime,
         isActive: restoredActive,
+        expired,
     };
 };
 

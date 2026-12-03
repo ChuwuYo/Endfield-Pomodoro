@@ -6,6 +6,7 @@ import {
     STORAGE_KEYS,
     TIMER_CHECK_INTERVAL_MS,
 } from "../constants";
+import { useSessionCount } from "../hooks/useSessionStats";
 import { useSound } from "../hooks/useSound";
 import type { Settings } from "../types";
 import { TimerMode } from "../types";
@@ -16,13 +17,15 @@ import {
     type RestoredTimer,
     resolveTimerEndAt,
 } from "../utils/pomodoroState";
+import {
+    publishTimerTick,
+    recordWorkSessionComplete,
+    resetSessionStats,
+} from "../utils/timerStore";
 import { Button, Panel } from "./ui";
 
 interface PomodoroProps {
     settings: Settings;
-    sessionCount: number;
-    onSessionsUpdate: (count: number) => void;
-    onTick?: (timeLeft: number, mode: TimerMode, isActive: boolean) => void;
 }
 
 type TimerPayload = {
@@ -61,13 +64,26 @@ const readRestoredTimer = (): RestoredTimer | null => {
     }
 };
 
-const Pomodoro: React.FC<PomodoroProps> = ({
-    settings,
-    sessionCount,
-    onSessionsUpdate,
-    onTick,
-}) => {
+const persistTimerPayload = (payload: TimerPayload): void => {
+    try {
+        sessionStorage.setItem(STORAGE_KEYS.TIMER, JSON.stringify(payload));
+    } catch (err) {
+        if (err instanceof Error && err.name === "QuotaExceededError") {
+            console.warn(
+                "sessionStorage quota exceeded, timer state will not persist",
+            );
+        } else {
+            console.error(
+                "Failed to persist timer payload to sessionStorage",
+                err,
+            );
+        }
+    }
+};
+
+const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
     const t = useTranslation(settings.language);
+    const sessionCount = useSessionCount();
     const playSound = useSound(settings.soundEnabled, settings.soundVolume);
     const reactId = useId();
     const gradientId = `progress-gradient-${reactId}`;
@@ -77,42 +93,69 @@ const Pomodoro: React.FC<PomodoroProps> = ({
         settingsRef.current = settings;
     }, [settings]);
 
-    const onTickRef = useRef(onTick);
+    const sessionCountRef = useRef(sessionCount);
     useEffect(() => {
-        onTickRef.current = onTick;
-    }, [onTick]);
+        sessionCountRef.current = sessionCount;
+    }, [sessionCount]);
 
     const [restored] = useState(readRestoredTimer);
+    const initialMode = restored?.mode ?? TimerMode.WORK;
+    const initialModeTotal = durationSecondsForMode(initialMode, settings);
 
-    const [mode, setMode] = useState<TimerMode>(
-        restored?.mode ?? TimerMode.WORK,
-    );
+    const [mode, setMode] = useState<TimerMode>(initialMode);
+    const [runTotalSeconds, setRunTotalSeconds] =
+        useState<number>(initialModeTotal);
     const [timeLeft, setTimeLeft] = useState<number>(
-        () => restored?.timeLeft ?? settings.workDuration * SECONDS_PER_MINUTE,
+        () => restored?.timeLeft ?? initialModeTotal,
     );
     const [isActive, setIsActive] = useState<boolean>(
         restored?.isActive ?? false,
     );
+    const [runId, setRunId] = useState(0);
 
     const modeRef = useRef(mode);
+    const runTotalSecondsRef = useRef(runTotalSeconds);
+    const timeLeftRef = useRef(timeLeft);
+    const isActiveRef = useRef(isActive);
+    const endAtRef = useRef<number | null>(null);
+    const settledExpiredRef = useRef(false);
+
     useEffect(() => {
         modeRef.current = mode;
     }, [mode]);
+    useEffect(() => {
+        runTotalSecondsRef.current = runTotalSeconds;
+    }, [runTotalSeconds]);
+    useEffect(() => {
+        isActiveRef.current = isActive;
+    }, [isActive]);
 
-    const getTotalTime = () => durationSecondsForMode(mode, settings);
-
-    const applyTimerForMode = (nextMode: TimerMode, autoStart: boolean) => {
+    const applyTimerForMode = (
+        nextMode: TimerMode,
+        autoStart: boolean,
+        options?: { playStartSound?: boolean },
+    ) => {
+        endAtRef.current = null;
         const newTime = durationSecondsForMode(nextMode, settingsRef.current);
+        modeRef.current = nextMode;
+        runTotalSecondsRef.current = newTime;
+        timeLeftRef.current = newTime;
+        isActiveRef.current = autoStart;
+        setMode(nextMode);
+        setRunTotalSeconds(newTime);
         setTimeLeft(newTime);
         setIsActive(autoStart);
-        if (autoStart) playSound("start");
-        onTickRef.current?.(newTime, nextMode, autoStart);
+        setRunId((n) => n + 1);
+        if (autoStart && options?.playStartSound !== false) {
+            playSound("start");
+        }
+        publishTimerTick({
+            timeLeft: newTime,
+            mode: nextMode,
+            isActive: autoStart,
+            modeTotalSeconds: newTime,
+        });
     };
-
-    useEffect(() => {
-        onTickRef.current?.(timeLeft, mode, isActive);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only parent sync
-    }, []);
 
     const sendNotification = (title: string, body: string) => {
         if (!settingsRef.current.notificationsEnabled) return;
@@ -135,13 +178,14 @@ const Pomodoro: React.FC<PomodoroProps> = ({
         }
     };
 
-    const handleComplete = () => {
+    const handleComplete = (options?: { natural?: boolean }) => {
+        endAtRef.current = null;
         playSound("end");
 
         const currentMode = modeRef.current;
         const { nextMode, nextSessionCount } = advancePomodoroState(
             currentMode,
-            sessionCount,
+            sessionCountRef.current,
             LONG_BREAK_INTERVAL,
         );
 
@@ -151,11 +195,14 @@ const Pomodoro: React.FC<PomodoroProps> = ({
                 : settingsRef.current.autoStartWork;
 
         if (currentMode === TimerMode.WORK) {
+            const completedSeconds = options?.natural
+                ? runTotalSecondsRef.current
+                : Math.max(0, runTotalSecondsRef.current - timeLeftRef.current);
             sendNotification(
                 t("NOTIFICATION_WORK_COMPLETE_TITLE"),
                 t("NOTIFICATION_WORK_COMPLETE_BODY"),
             );
-            onSessionsUpdate(nextSessionCount);
+            recordWorkSessionComplete(nextSessionCount, completedSeconds);
         } else {
             sendNotification(
                 t("NOTIFICATION_BREAK_COMPLETE_TITLE"),
@@ -163,8 +210,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({
             );
         }
 
-        setMode(nextMode);
-        applyTimerForMode(nextMode, autoStart);
+        applyTimerForMode(nextMode, autoStart, { playStartSound: false });
     };
 
     const handleCompleteRef = useRef(handleComplete);
@@ -172,57 +218,92 @@ const Pomodoro: React.FC<PomodoroProps> = ({
         handleCompleteRef.current = handleComplete;
     });
 
+    useEffect(() => {
+        if (restored?.expired && !settledExpiredRef.current) {
+            settledExpiredRef.current = true;
+            handleCompleteRef.current({ natural: true });
+            return;
+        }
+        publishTimerTick({
+            timeLeft: timeLeftRef.current,
+            mode: modeRef.current,
+            isActive: isActiveRef.current,
+            modeTotalSeconds: runTotalSecondsRef.current,
+        });
+    }, [restored?.expired]);
+
     const resetTimer = () => {
         applyTimerForMode(mode, false);
     };
 
     useEffect(() => {
-        try {
-            const payload: TimerPayload = { mode, timeLeft, isActive };
-            if (isActive) {
+        const flush = () => {
+            const active = isActiveRef.current;
+            const payload: TimerPayload = {
+                mode: modeRef.current,
+                timeLeft: timeLeftRef.current,
+                isActive: active,
+            };
+            if (active) {
                 // 快照语义：当前剩余 timeLeft，采样时刻为 now（恢复时再扣经过秒数）
                 payload.startTs = Date.now();
             }
-            sessionStorage.setItem(STORAGE_KEYS.TIMER, JSON.stringify(payload));
-        } catch (err) {
-            if (err instanceof Error && err.name === "QuotaExceededError") {
-                console.warn(
-                    "sessionStorage quota exceeded, timer state will not persist",
-                );
-            } else {
-                console.error(
-                    "Failed to persist timer payload to sessionStorage",
-                    err,
-                );
-            }
-        }
-    }, [mode, timeLeft, isActive]);
+            persistTimerPayload(payload);
+        };
+        flush();
 
-    const lastDurationKeyRef = useRef(
-        `${settings.workDuration}|${settings.shortBreakDuration}|${settings.longBreakDuration}`,
-    );
+        const handleVisibility = () => {
+            if (document.hidden) flush();
+        };
+        window.addEventListener("pagehide", flush);
+        document.addEventListener("visibilitychange", handleVisibility);
+        return () => {
+            window.removeEventListener("pagehide", flush);
+            document.removeEventListener("visibilitychange", handleVisibility);
+        };
+    }, [mode, isActive, runId]);
+
+    const prevDurationsRef = useRef({
+        [TimerMode.WORK]: settings.workDuration,
+        [TimerMode.SHORT_BREAK]: settings.shortBreakDuration,
+        [TimerMode.LONG_BREAK]: settings.longBreakDuration,
+    });
     useEffect(() => {
-        const durationKey = `${settings.workDuration}|${settings.shortBreakDuration}|${settings.longBreakDuration}`;
-        if (lastDurationKeyRef.current === durationKey) return;
-        lastDurationKeyRef.current = durationKey;
-
+        const nextDurations = {
+            [TimerMode.WORK]: settings.workDuration,
+            [TimerMode.SHORT_BREAK]: settings.shortBreakDuration,
+            [TimerMode.LONG_BREAK]: settings.longBreakDuration,
+        };
         const currentMode = modeRef.current;
-        const newTime = durationSecondsForMode(
-            currentMode,
-            settingsRef.current,
-        );
-        setTimeLeft(newTime);
-        setIsActive(false);
-        onTickRef.current?.(newTime, currentMode, false);
+        const prevMinutes = prevDurationsRef.current[currentMode];
+        const nextMinutes = nextDurations[currentMode];
+        prevDurationsRef.current = nextDurations;
+
+        if (prevMinutes === nextMinutes) return;
+
+        const prevSeconds = prevMinutes * SECONDS_PER_MINUTE;
+        if (!isActiveRef.current && timeLeftRef.current === prevSeconds) {
+            const newTime = nextMinutes * SECONDS_PER_MINUTE;
+            timeLeftRef.current = newTime;
+            runTotalSecondsRef.current = newTime;
+            setTimeLeft(newTime);
+            setRunTotalSeconds(newTime);
+            setRunId((n) => n + 1);
+            publishTimerTick({
+                timeLeft: newTime,
+                mode: currentMode,
+                isActive: false,
+                modeTotalSeconds: newTime,
+            });
+        }
     }, [
         settings.workDuration,
         settings.shortBreakDuration,
         settings.longBreakDuration,
     ]);
 
-    const endAtRef = useRef<number | null>(null);
     useEffect(() => {
-        if (!isActive || timeLeft <= 0) {
+        if (!isActive || timeLeftRef.current <= 0) {
             endAtRef.current = null;
             return;
         }
@@ -230,7 +311,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({
         const expectedEndTime = resolveTimerEndAt(
             endAtRef.current,
             Date.now(),
-            timeLeft,
+            timeLeftRef.current,
         );
         endAtRef.current = expectedEndTime;
 
@@ -242,24 +323,53 @@ const Pomodoro: React.FC<PomodoroProps> = ({
             const currentMode = modeRef.current;
 
             if (remaining <= 0) {
+                endAtRef.current = null;
+                timeLeftRef.current = 0;
                 setTimeLeft(0);
-                onTickRef.current?.(0, currentMode, true);
+                publishTimerTick({
+                    timeLeft: 0,
+                    mode: currentMode,
+                    isActive: true,
+                    modeTotalSeconds: runTotalSecondsRef.current,
+                });
                 clearInterval(interval);
-                handleCompleteRef.current();
-            } else if (remaining !== timeLeft) {
+                handleCompleteRef.current({ natural: true });
+            } else if (remaining !== timeLeftRef.current) {
+                timeLeftRef.current = remaining;
                 setTimeLeft(remaining);
-                onTickRef.current?.(remaining, currentMode, true);
+                publishTimerTick({
+                    timeLeft: remaining,
+                    mode: currentMode,
+                    isActive: true,
+                    modeTotalSeconds: runTotalSecondsRef.current,
+                });
             }
         }, TIMER_CHECK_INTERVAL_MS);
 
         return () => clearInterval(interval);
-    }, [isActive, timeLeft]);
+    }, [isActive, mode, runId]);
 
     const toggleTimer = () => {
-        if (!isActive) playSound("start");
+        if (!isActive) {
+            if (timeLeftRef.current <= 0) {
+                const full = durationSecondsForMode(mode, settingsRef.current);
+                timeLeftRef.current = full;
+                runTotalSecondsRef.current = full;
+                setTimeLeft(full);
+                setRunTotalSeconds(full);
+                setRunId((n) => n + 1);
+            }
+            playSound("start");
+        }
         const next = !isActive;
+        isActiveRef.current = next;
         setIsActive(next);
-        onTickRef.current?.(timeLeft, mode, next);
+        publishTimerTick({
+            timeLeft: timeLeftRef.current,
+            mode,
+            isActive: next,
+            modeTotalSeconds: runTotalSecondsRef.current,
+        });
     };
 
     const formatTime = (seconds: number) => {
@@ -268,14 +378,14 @@ const Pomodoro: React.FC<PomodoroProps> = ({
         return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
     };
 
-    const progress = (() => {
-        const total = getTotalTime();
-        return total > 0 ? ((total - timeLeft) / total) * 100 : 0;
-    })();
+    const progress =
+        runTotalSeconds > 0
+            ? ((runTotalSeconds - timeLeft) / runTotalSeconds) * 100
+            : 0;
 
     const getStatusText = () => {
         if (!isActive) {
-            if (timeLeft === getTotalTime()) {
+            if (timeLeft === runTotalSeconds) {
                 return t("STANDBY");
             }
             return t("PAUSED_STATUS");
@@ -313,7 +423,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({
                         <Button
                             variant="ghost"
                             className="w-8 h-8 p-0 text-theme-dim hover:text-theme-primary border-theme-dim/20 hover:border-theme-primary/50"
-                            onClick={() => onSessionsUpdate(0)}
+                            onClick={resetSessionStats}
                             title={t("RESET_SESSIONS")}
                         >
                             <i className="ri-refresh-line icon-ui-lg"></i>
@@ -464,7 +574,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({
                         <i className="ri-restart-line icon-ui-2xl"></i>
                     </Button>
                     <Button
-                        onClick={handleComplete}
+                        onClick={() => handleComplete({ natural: false })}
                         variant="ghost"
                         className="col-span-1 h-[var(--size-control-lg)] border border-theme-highlight/30 hover:border-theme-primary"
                         title={t("SKIP_TIMER")}

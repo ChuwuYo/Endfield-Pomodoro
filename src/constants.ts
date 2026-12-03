@@ -46,6 +46,8 @@ export const TIMER_CHECK_INTERVAL_MS = 100;
 export const LONG_BREAK_INTERVAL = 4; // 每完成多少个工作会话后进入长休息
 
 export const MAX_TASKS = 6;
+export const MAX_TASK_TEXT_LENGTH = 120;
+export const MAX_DURATION_MINUTES = 180;
 
 export const SOUND_START_DURATION = 0.3;
 export const SOUND_END_DURATION = 0.5;

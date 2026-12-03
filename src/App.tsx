@@ -9,12 +9,14 @@ import React, {
 } from "react";
 import pkg from "../package.json";
 import Dashboard from "./components/Dashboard";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import FooterStats from "./components/FooterStats";
 import HeaderBar from "./components/HeaderBar";
 import { PWAPrompt } from "./components/PWAPrompt";
 import { SnackbarProvider, useSnackbar } from "./components/snackbar";
 import { BackgroundLayer, ForegroundLayer } from "./components/TerminalUI";
 import { MikuDecorations } from "./components/themes";
+import { Button, Panel } from "./components/ui";
 import { defaultMusicConfig } from "./config/musicConfig";
 import { DEFAULT_THEME } from "./config/themes";
 import {
@@ -22,13 +24,12 @@ import {
     SECONDS_PER_MINUTE,
     STORAGE_KEYS,
 } from "./constants";
-import { useAppBusy } from "./hooks/useAppBusy";
-import { getThemeExtraSpacing, useFooterHeight } from "./hooks/useFooterHeight";
-import { useSessionStats } from "./hooks/useSessionStats";
-import type { Settings } from "./types";
+import { useFooterHeight } from "./hooks/useFooterHeight";
+import { useTimerTitleState } from "./hooks/useSessionStats";
+import type { Language, Settings } from "./types";
 import { ThemePreset, TimerMode, View } from "./types";
 import { loadCjkFontCss } from "./utils/cjkFont";
-import { useTranslation } from "./utils/i18n";
+import { getTranslator, useTranslation } from "./utils/i18n";
 import {
     detectBrowserLanguage,
     languageToHtmlLang,
@@ -37,23 +38,44 @@ import { parseStoredSettings } from "./utils/settings";
 import { applyThemeToRoot } from "./utils/themeDom";
 import { runViewTransition } from "./utils/viewTransition";
 
-const SettingsPanel = lazy(() => import("./components/SettingsPanel"));
+const loadSettingsPanel = () => import("./components/SettingsPanel");
+
+const readStoredSettingsRaw = (): string | null => {
+    try {
+        return localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    } catch (e) {
+        console.error("Failed to load settings", e);
+        return null;
+    }
+};
+
+const writeStoredSettings = (settings: Settings): boolean => {
+    try {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        return true;
+    } catch (e) {
+        console.error("Failed to persist settings", e);
+        return false;
+    }
+};
 
 function SettingsPersistence({
     settings,
     pendingMusicConfigFeedbackRef,
+    skipPersistSettingsRef,
 }: {
     settings: Settings;
     pendingMusicConfigFeedbackRef: RefObject<boolean>;
+    skipPersistSettingsRef: RefObject<Settings | null>;
 }) {
     const snackbar = useSnackbar();
 
     useEffect(() => {
-        try {
-            localStorage.setItem(
-                STORAGE_KEYS.SETTINGS,
-                JSON.stringify(settings),
-            );
+        if (skipPersistSettingsRef.current === settings) {
+            return;
+        }
+        skipPersistSettingsRef.current = settings;
+        if (writeStoredSettings(settings)) {
             if (pendingMusicConfigFeedbackRef.current) {
                 pendingMusicConfigFeedbackRef.current = false;
                 snackbar.show({
@@ -62,8 +84,7 @@ function SettingsPersistence({
                     tone: "success",
                 });
             }
-        } catch (e) {
-            console.error("Failed to persist settings", e);
+        } else {
             pendingMusicConfigFeedbackRef.current = false;
             snackbar.show({
                 id: "settings-persist-failed",
@@ -71,86 +92,23 @@ function SettingsPersistence({
                 tone: "warning",
             });
         }
-    }, [settings, snackbar, pendingMusicConfigFeedbackRef]);
+    }, [
+        settings,
+        snackbar,
+        pendingMusicConfigFeedbackRef,
+        skipPersistSettingsRef,
+    ]);
 
     return null;
 }
 
-const DEFAULT_SETTINGS: Settings = {
-    workDuration: 25,
-    shortBreakDuration: 5,
-    longBreakDuration: 15,
-    autoStartBreaks: true,
-    autoStartWork: true,
-    soundEnabled: true,
-    soundVolume: 0.5,
-    notificationsEnabled: false,
-    language: detectBrowserLanguage(),
-    theme: DEFAULT_THEME,
-    musicConfig: defaultMusicConfig,
-};
-
-const App: React.FC = () => {
-    const [settings, setSettings] = useState<Settings>(() => {
-        const notificationPermission =
-            "Notification" in window ? Notification.permission : null;
-        let saved: string | null = null;
-        try {
-            saved = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-        } catch (e) {
-            console.error("Failed to load settings", e);
-        }
-        return parseStoredSettings(saved, DEFAULT_SETTINGS, {
-            notificationPermission,
-        });
-    });
-
-    const [tempMusicConfig, setTempMusicConfig] = useState(
-        settings.musicConfig,
-    );
-
-    const {
-        sessionCount,
-        hours,
-        minutes,
-        seconds,
-        isTimerRunning,
-        remainingSeconds,
-        remainingMode,
-        onSessionsUpdate,
-        onTick,
-    } = useSessionStats(settings.workDuration);
-    useAppBusy("timer", isTimerRunning);
-
-    const [currentView, setCurrentView] = useState<View>(View.DASHBOARD);
-    const [isOnline, setIsOnline] = useState(navigator.onLine);
-
-    const { footerRef, footerHeight } = useFooterHeight();
-
-    const t = useTranslation(settings.language);
-
-    const handleMusicConfigChange = (
-        key: keyof Settings["musicConfig"],
-        value: string,
-    ) => {
-        setTempMusicConfig((prev) => ({
-            ...prev,
-            [key]: value,
-        }));
-    };
-
-    const pendingMusicConfigFeedbackRef = useRef(false);
-
-    const applyMusicConfig = () => {
-        pendingMusicConfigFeedbackRef.current = true;
-        setSettings((prev) => ({
-            ...prev,
-            musicConfig: tempMusicConfig,
-        }));
-    };
-
+function DocumentTitleSync({ language }: { language: Language }) {
+    const { isTimerRunning, remainingSeconds, remainingMode } =
+        useTimerTitleState();
+    const t = getTranslator(language);
     const appTitle = t("APP_TITLE");
     const appTitleRef = useRef(appTitle);
+
     useEffect(() => {
         appTitleRef.current = appTitle;
     }, [appTitle]);
@@ -195,6 +153,67 @@ const App: React.FC = () => {
         };
     }, []);
 
+    return null;
+}
+
+const DEFAULT_SETTINGS: Settings = {
+    workDuration: 25,
+    shortBreakDuration: 5,
+    longBreakDuration: 15,
+    autoStartBreaks: true,
+    autoStartWork: true,
+    soundEnabled: true,
+    soundVolume: 0.5,
+    notificationsEnabled: false,
+    language: detectBrowserLanguage(),
+    theme: DEFAULT_THEME,
+    musicConfig: defaultMusicConfig,
+};
+
+const App: React.FC = () => {
+    const [LazySettingsPanel, setLazySettingsPanel] = useState(() =>
+        lazy(loadSettingsPanel),
+    );
+    const [settings, setSettings] = useState<Settings>(() => {
+        const notificationPermission =
+            "Notification" in window ? Notification.permission : null;
+        return parseStoredSettings(readStoredSettingsRaw(), DEFAULT_SETTINGS, {
+            notificationPermission,
+        });
+    });
+
+    const [tempMusicConfig, setTempMusicConfig] = useState(
+        settings.musicConfig,
+    );
+
+    const [currentView, setCurrentView] = useState<View>(View.DASHBOARD);
+    const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+    const { footerRef, footerHeight } = useFooterHeight();
+
+    const t = useTranslation(settings.language);
+
+    const handleMusicConfigChange = (
+        key: keyof Settings["musicConfig"],
+        value: string,
+    ) => {
+        setTempMusicConfig((prev) => ({
+            ...prev,
+            [key]: value,
+        }));
+    };
+
+    const pendingMusicConfigFeedbackRef = useRef(false);
+    const skipPersistSettingsRef = useRef<Settings | null>(settings);
+
+    const applyMusicConfig = () => {
+        pendingMusicConfigFeedbackRef.current = true;
+        setSettings((prev) => ({
+            ...prev,
+            musicConfig: tempMusicConfig,
+        }));
+    };
+
     // 应用主题（首帧由 index.html 内联脚本预先写入，这里负责后续切换）
     useLayoutEffect(() => {
         applyThemeToRoot(settings.theme);
@@ -224,6 +243,7 @@ const App: React.FC = () => {
                 DEFAULT_SETTINGS,
                 { notificationPermission },
             );
+            skipPersistSettingsRef.current = nextSettings;
             setSettings(nextSettings);
             setTempMusicConfig(nextSettings.musicConfig);
         };
@@ -253,9 +273,11 @@ const App: React.FC = () => {
 
     return (
         <SnackbarProvider language={settings.language}>
+            <DocumentTitleSync language={settings.language} />
             <SettingsPersistence
                 settings={settings}
                 pendingMusicConfigFeedbackRef={pendingMusicConfigFeedbackRef}
+                skipPersistSettingsRef={skipPersistSettingsRef}
             />
             <div className="h-[100dvh] bg-theme-base text-theme-text font-ui-sans selection:bg-theme-primary selection:text-theme-base flex flex-col overflow-hidden transition-colors duration-500 relative cursor-default">
                 <BackgroundLayer theme={settings.theme} />
@@ -281,53 +303,95 @@ const App: React.FC = () => {
                     className="flex-1 pt-24 md:pt-28 px-4 md:px-12 overflow-y-auto overflow-x-hidden relative z-10 flex flex-col custom-scrollbar"
                     style={{
                         scrollbarGutter: "stable",
-                        paddingBottom:
-                            footerHeight +
-                            getThemeExtraSpacing(
-                                settings.theme === ThemePreset.MIKU,
-                            ),
+                        paddingBottom: `calc(var(--footer-h, 0px) + ${settings.theme === ThemePreset.MIKU ? 120 : 60}px * var(--ui-scale, 1))`,
                     }}
                 >
                     {currentView === View.SETTINGS && (
-                        <Suspense fallback={null}>
-                            <SettingsPanel
-                                settings={settings}
-                                tempMusicConfig={tempMusicConfig}
-                                onSettingsChange={setSettings}
-                                onThemeChange={handleThemeChange}
-                                onMusicConfigChange={handleMusicConfigChange}
-                                onApplyMusicConfig={applyMusicConfig}
-                                onResetMusicConfig={() =>
-                                    setTempMusicConfig(
-                                        DEFAULT_SETTINGS.musicConfig,
-                                    )
+                        <ErrorBoundary
+                            fallback={(reset) => (
+                                <div className="max-w-4xl mx-auto w-full pt-6 px-2">
+                                    <Panel
+                                        title={t("SYSTEM_CONFIG")}
+                                        className="p-6 md:p-8 bg-theme-surface/80 mt-2"
+                                    >
+                                        <div className="flex flex-col items-center justify-center gap-4 py-12 text-center font-ui-mono">
+                                            <i
+                                                className="ri-error-warning-line icon-ui-display text-theme-primary"
+                                                aria-hidden="true"
+                                            />
+                                            <p className="text-ui-sm text-theme-text">
+                                                {t("SETTINGS_LOAD_FAILED")}
+                                            </p>
+                                            <div className="flex items-center gap-3">
+                                                <Button
+                                                    type="button"
+                                                    variant="primary"
+                                                    onClick={() => {
+                                                        setLazySettingsPanel(
+                                                            () =>
+                                                                lazy(
+                                                                    loadSettingsPanel,
+                                                                ),
+                                                        );
+                                                        reset();
+                                                    }}
+                                                >
+                                                    {t("RETRY")}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    onClick={() => {
+                                                        reset();
+                                                        handleViewChange(
+                                                            View.DASHBOARD,
+                                                        );
+                                                    }}
+                                                >
+                                                    {t("DASHBOARD")}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </Panel>
+                                </div>
+                            )}
+                        >
+                            <Suspense
+                                fallback={
+                                    <div className="max-w-4xl mx-auto w-full pt-12 px-2 flex justify-center font-ui-mono text-ui-xs text-theme-dim animate-pulse">
+                                        {t("CONNECTING")}
+                                    </div>
                                 }
-                                t={t}
-                            />
-                        </Suspense>
+                            >
+                                <LazySettingsPanel
+                                    settings={settings}
+                                    tempMusicConfig={tempMusicConfig}
+                                    onSettingsChange={setSettings}
+                                    onThemeChange={handleThemeChange}
+                                    onMusicConfigChange={
+                                        handleMusicConfigChange
+                                    }
+                                    onApplyMusicConfig={applyMusicConfig}
+                                    onResetMusicConfig={() =>
+                                        setTempMusicConfig(
+                                            DEFAULT_SETTINGS.musicConfig,
+                                        )
+                                    }
+                                    t={t}
+                                />
+                            </Suspense>
+                        </ErrorBoundary>
                     )}
                     <div
                         className={
                             currentView === View.DASHBOARD ? "" : "hidden"
                         }
                     >
-                        <Dashboard
-                            settings={settings}
-                            sessionCount={sessionCount}
-                            isOnline={isOnline}
-                            onSessionsUpdate={onSessionsUpdate}
-                            onTick={onTick}
-                        />
+                        <Dashboard settings={settings} isOnline={isOnline} />
                     </div>
                 </main>
 
-                <FooterStats
-                    footerRef={footerRef}
-                    hours={hours}
-                    minutes={minutes}
-                    seconds={seconds}
-                    t={t}
-                />
+                <FooterStats footerRef={footerRef} t={t} />
 
                 <PWAPrompt />
             </div>

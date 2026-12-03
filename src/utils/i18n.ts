@@ -142,6 +142,9 @@ export const translations = {
         ERROR_BOUNDARY_MESSAGE:
             "The interface crashed. Reload to restore the session.",
         ERROR_BOUNDARY_RELOAD: "RELOAD",
+        SETTINGS_LOAD_FAILED: "Failed to load settings panel.",
+        RETRY: "RETRY",
+        TASKS_PERSIST_FAILED: "Tasks could not be saved.",
 
         pwa_updated: "A new version is ready. Refresh to use it.",
         pwa_offline: "OFFLINE MODE",
@@ -291,6 +294,9 @@ export const translations = {
         ERROR_BOUNDARY_TITLE: "系统异常",
         ERROR_BOUNDARY_MESSAGE: "界面发生错误。刷新页面可恢复会话。",
         ERROR_BOUNDARY_RELOAD: "刷新页面",
+        SETTINGS_LOAD_FAILED: "设置面板加载失败",
+        RETRY: "重试",
+        TASKS_PERSIST_FAILED: "任务保存失败",
 
         pwa_updated: "新版本已就绪，刷新即可使用。",
         pwa_offline: "离线模式",
@@ -440,6 +446,9 @@ export const translations = {
         ERROR_BOUNDARY_TITLE: "系統異常",
         ERROR_BOUNDARY_MESSAGE: "介面發生錯誤。重新整理頁面可恢復工作階段。",
         ERROR_BOUNDARY_RELOAD: "重新整理",
+        SETTINGS_LOAD_FAILED: "設定面板載入失敗",
+        RETRY: "重試",
+        TASKS_PERSIST_FAILED: "任務儲存失敗",
 
         pwa_updated: "新版本已就緒，重新整理即可使用。",
         pwa_offline: "離線模式",
@@ -593,6 +602,9 @@ export const translations = {
         ERROR_BOUNDARY_MESSAGE:
             "インターフェースがクラッシュしました。再読み込みでセッションを復元します。",
         ERROR_BOUNDARY_RELOAD: "再読み込み",
+        SETTINGS_LOAD_FAILED: "設定パネルの読み込みに失敗しました",
+        RETRY: "再試行",
+        TASKS_PERSIST_FAILED: "タスクを保存できませんでした",
 
         pwa_updated:
             "新しいバージョンが利用可能です。再読み込みすると適用されます。",
@@ -746,6 +758,9 @@ export const translations = {
         ERROR_BOUNDARY_MESSAGE:
             "인터페이스가 충돌했습니다. 새로고침하면 세션이 복구됩니다.",
         ERROR_BOUNDARY_RELOAD: "새로고침",
+        SETTINGS_LOAD_FAILED: "설정 패널을 불러오지 못했습니다",
+        RETRY: "재시도",
+        TASKS_PERSIST_FAILED: "작업을 저장할 수 없습니다",
 
         pwa_updated: "새 버전이 준비되었습니다. 새로고침하면 적용됩니다.",
         pwa_offline: "오프라인 모드",
@@ -760,9 +775,21 @@ export const translations = {
 };
 
 export type TranslationKey = keyof (typeof translations)["EN"];
+export type Translator = (key: TranslationKey) => string;
 
-export const useTranslation = (lang: Language) => {
-    return (key: TranslationKey) => {
-        return translations[lang][key] || key;
-    };
+const createTranslator =
+    (lang: Language): Translator =>
+    (key: TranslationKey) =>
+        translations[lang][key] || key;
+
+const translators: Record<Language, Translator> = {
+    [Language.EN]: createTranslator(Language.EN),
+    [Language.CN]: createTranslator(Language.CN),
+    [Language.TW]: createTranslator(Language.TW),
+    [Language.JA]: createTranslator(Language.JA),
+    [Language.KO]: createTranslator(Language.KO),
 };
+
+export const getTranslator = (lang: Language): Translator => translators[lang];
+
+export const useTranslation = (lang: Language): Translator => translators[lang];

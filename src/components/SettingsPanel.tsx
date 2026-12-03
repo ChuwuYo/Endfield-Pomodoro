@@ -1,4 +1,5 @@
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
+import { MAX_DURATION_MINUTES } from "../constants";
 import type { Settings } from "../types";
 import { Language } from "../types";
 import { useTranslation } from "../utils/i18n";
@@ -47,14 +48,60 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     t,
 }) => {
     const snackbar = useSnackbar();
+    const [draftDurations, setDraftDurations] = useState<
+        Partial<
+            Record<
+                "workDuration" | "shortBreakDuration" | "longBreakDuration",
+                string
+            >
+        >
+    >({});
     const stepDuration = (
         key: "workDuration" | "shortBreakDuration" | "longBreakDuration",
         delta: 1 | -1,
-    ) =>
-        onSettingsChange({
-            ...settings,
-            [key]: Math.max(1, settings[key] + delta),
+    ) => {
+        setDraftDurations((prev) => {
+            if (!(key in prev)) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
         });
+        onSettingsChange((prev) => ({
+            ...prev,
+            [key]: Math.min(
+                MAX_DURATION_MINUTES,
+                Math.max(1, prev[key] + delta),
+            ),
+        }));
+    };
+    const handleDurationChange = (
+        key: "workDuration" | "shortBreakDuration" | "longBreakDuration",
+        raw: string,
+    ) => {
+        setDraftDurations((prev) => ({ ...prev, [key]: raw }));
+        if (raw.trim() === "") return;
+        const next = Number(raw);
+        if (!Number.isFinite(next)) return;
+        onSettingsChange((prev) => ({
+            ...prev,
+            [key]: parseDurationInput(raw, prev[key]),
+        }));
+    };
+    const handleDurationBlur = (
+        key: "workDuration" | "shortBreakDuration" | "longBreakDuration",
+    ) => {
+        const draft = draftDurations[key];
+        if (draft === undefined) return;
+        setDraftDurations((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+        onSettingsChange((prev) => ({
+            ...prev,
+            [key]: parseDurationInput(draft, prev[key]),
+        }));
+    };
     const idPrefix = useId();
     const workId = `${idPrefix}-work`;
     const shortBreakId = `${idPrefix}-short-break`;
@@ -93,18 +140,22 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     id={workId}
                                     type="number"
                                     min={1}
-                                    value={settings.workDuration}
+                                    max={MAX_DURATION_MINUTES}
+                                    value={
+                                        draftDurations.workDuration ??
+                                        settings.workDuration
+                                    }
                                     onStep={(delta) =>
                                         stepDuration("workDuration", delta)
                                     }
                                     onChange={(e) =>
-                                        onSettingsChange({
-                                            ...settings,
-                                            workDuration: parseDurationInput(
-                                                e.target.value,
-                                                settings.workDuration,
-                                            ),
-                                        })
+                                        handleDurationChange(
+                                            "workDuration",
+                                            e.target.value,
+                                        )
+                                    }
+                                    onBlur={() =>
+                                        handleDurationBlur("workDuration")
                                     }
                                 />
                             </div>
@@ -119,7 +170,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     id={shortBreakId}
                                     type="number"
                                     min={1}
-                                    value={settings.shortBreakDuration}
+                                    max={MAX_DURATION_MINUTES}
+                                    value={
+                                        draftDurations.shortBreakDuration ??
+                                        settings.shortBreakDuration
+                                    }
                                     onStep={(delta) =>
                                         stepDuration(
                                             "shortBreakDuration",
@@ -127,14 +182,13 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         )
                                     }
                                     onChange={(e) =>
-                                        onSettingsChange({
-                                            ...settings,
-                                            shortBreakDuration:
-                                                parseDurationInput(
-                                                    e.target.value,
-                                                    settings.shortBreakDuration,
-                                                ),
-                                        })
+                                        handleDurationChange(
+                                            "shortBreakDuration",
+                                            e.target.value,
+                                        )
+                                    }
+                                    onBlur={() =>
+                                        handleDurationBlur("shortBreakDuration")
                                     }
                                 />
                             </div>
@@ -149,19 +203,22 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     id={longBreakId}
                                     type="number"
                                     min={1}
-                                    value={settings.longBreakDuration}
+                                    max={MAX_DURATION_MINUTES}
+                                    value={
+                                        draftDurations.longBreakDuration ??
+                                        settings.longBreakDuration
+                                    }
                                     onStep={(delta) =>
                                         stepDuration("longBreakDuration", delta)
                                     }
                                     onChange={(e) =>
-                                        onSettingsChange({
-                                            ...settings,
-                                            longBreakDuration:
-                                                parseDurationInput(
-                                                    e.target.value,
-                                                    settings.longBreakDuration,
-                                                ),
-                                        })
+                                        handleDurationChange(
+                                            "longBreakDuration",
+                                            e.target.value,
+                                        )
+                                    }
+                                    onBlur={() =>
+                                        handleDurationBlur("longBreakDuration")
                                     }
                                 />
                             </div>
@@ -211,10 +268,10 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         },
                                     ]}
                                     onChange={(value) =>
-                                        onSettingsChange({
-                                            ...settings,
+                                        onSettingsChange((prev) => ({
+                                            ...prev,
                                             language: value as Language,
-                                        })
+                                        }))
                                     }
                                 />
                             </div>
@@ -239,30 +296,30 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             <Checkbox
                                 checked={settings.autoStartBreaks}
                                 onChange={(checked) =>
-                                    onSettingsChange({
-                                        ...settings,
+                                    onSettingsChange((prev) => ({
+                                        ...prev,
                                         autoStartBreaks: checked,
-                                    })
+                                    }))
                                 }
                                 label={t("AUTO_START_BREAK")}
                             />
                             <Checkbox
                                 checked={settings.autoStartWork}
                                 onChange={(checked) =>
-                                    onSettingsChange({
-                                        ...settings,
+                                    onSettingsChange((prev) => ({
+                                        ...prev,
                                         autoStartWork: checked,
-                                    })
+                                    }))
                                 }
                                 label={t("AUTO_START_WORK")}
                             />
                             <Checkbox
                                 checked={settings.soundEnabled}
                                 onChange={(checked) =>
-                                    onSettingsChange({
-                                        ...settings,
+                                    onSettingsChange((prev) => ({
+                                        ...prev,
                                         soundEnabled: checked,
-                                    })
+                                    }))
                                 }
                                 label={t("AUDIO_FEEDBACK")}
                             />

@@ -57,8 +57,8 @@ export const checkForPwaUpdate = async (
     registration: ServiceWorkerRegistration,
     timeoutMs: number = MANUAL_UPDATE_CHECK_TIMEOUT_MS,
 ): Promise<ManualUpdateCheckResult> => {
-    if (isOffline()) return "offline";
     if (registration.installing || registration.waiting) return "found";
+    if (isOffline()) return "offline";
 
     let updateFound = false;
     const handleUpdateFound = () => {
@@ -110,6 +110,10 @@ export const warmOnDemandFontCacheOnFirstControl = (): void => {
             "controllerchange",
             handleControllerChange,
         );
+        fetch("/", {
+            headers: { Accept: "text/html" },
+            cache: "no-store",
+        }).catch(() => undefined);
         const urls = performance
             .getEntriesByType("resource")
             .map((entry) => new URL(entry.name, window.location.href))

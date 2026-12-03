@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { scalePx } from "../utils/uiScale";
 
 export const useFooterHeight = () => {
     const footerRef = useRef<HTMLElement>(null);
@@ -35,8 +34,4 @@ export const useFooterHeight = () => {
     }, []);
 
     return { footerRef, footerHeight };
-};
-
-export const getThemeExtraSpacing = (isMikuTheme: boolean): number => {
-    return scalePx(isMikuTheme ? 120 : 60);
 };

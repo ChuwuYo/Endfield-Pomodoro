@@ -55,31 +55,31 @@
 
 ### 2.1 高频计时 Store 与 `App` 根树解耦
 
-- [ ] [P0] 仿照 `src/utils/appActivity.ts` 抽离轻量计时外部存储（`useSyncExternalStore`），仅由 `FooterStats` 与后台 `document.title` 叶子组件订阅，彻底消除每秒触发的 `App`、`HeaderBar`、`Dashboard`、`SettingsPanel`、`SnackbarProvider` 级联重渲染与 `Pomodoro` 二次渲染（`src/App.tsx:112-180, 280-321`、`src/hooks/useSessionStats.ts`）。
-- [ ] [P0] `Pomodoro` 计时 `useEffect` 移出 `timeLeft` 依赖（单 run 单定时器，不再每秒销毁重建 `setInterval`），并仅在状态切换与 `pagehide` 写 `sessionStorage`（`src/components/Pomodoro.tsx:179-199, 223-256`）。
-- [ ] [P0] `main` 的 `paddingBottom` 改用纯 CSS `calc(var(--footer-h, 0px) + ...)` 计算，消除每次渲染同步调用 `getComputedStyle()`；将 `useTranslation` 重命名或按语言缓存为稳定映射（`Record<Language, Translator>`）（`src/App.tsx:130, 284-288`、`src/utils/i18n.ts:759-763`）。
+- [x] [P0] 仿照 `src/utils/appActivity.ts` 抽离轻量计时外部存储（`useSyncExternalStore`），仅由 `FooterStats` 与后台 `document.title` 叶子组件订阅，彻底消除每秒触发的 `App`、`HeaderBar`、`Dashboard`、`SettingsPanel`、`SnackbarProvider` 级联重渲染与 `Pomodoro` 二次渲染（`src/App.tsx:112-180, 280-321`、`src/hooks/useSessionStats.ts`）。
+- [x] [P0] `Pomodoro` 计时 `useEffect` 移出 `timeLeft` 依赖（单 run 单定时器，不再每秒销毁重建 `setInterval`），并仅在状态切换与 `pagehide` 写 `sessionStorage`（`src/components/Pomodoro.tsx:179-199, 223-256`）。
+- [x] [P0] `main` 的 `paddingBottom` 改用纯 CSS `calc(var(--footer-h, 0px) + ...)` 计算，消除每次渲染同步调用 `getComputedStyle()`；将 `useTranslation` 重命名或按语言缓存为稳定映射（`Record<Language, Translator>`）（`src/App.tsx:130, 284-288`、`src/utils/i18n.ts:759-763`）。
 
 ### 2.2 番茄钟状态机与统计精度
 
-- [ ] [P1] `onSessionsUpdate(nextCount, completedSeconds)` 显式传入本轮完成秒数，移除 `onTick` 的 `queueMicrotask` 竞态（`src/components/Pomodoro.tsx:138-168, 244-248`、`src/hooks/useSessionStats.ts:73-103`）—— 修复每次完成少记 1 秒，以及休眠/后台节流时丢失整段专注时长。
-- [ ] [P1] 按模式独立检测时长变更，运行中修改其他模式（如短休/长休）或当前模式时长时不强制中止并清零当前进度（`src/components/Pomodoro.tsx:201-221`）。
-- [ ] [P1] 刷新或标签页冻结期间已到期的计时器在 `parseStoredTimerPayload` 中返回 `expired` 标志并在挂载时结算完成；同时 `toggleTimer` 拦截 `timeLeft <= 0`（`src/utils/pomodoroState.ts:68-76`、`src/components/Pomodoro.tsx:224-228, 258-263`）—— 消灭 `00:00` 僵尸运行态。
-- [ ] [P2] 专注中点击「重置统计」记录本轮基线偏移，防止 1 秒后被 `totalWorkSeconds - timeLeft` 反弹覆盖（`src/hooks/useSessionStats.ts:73-99`）。
-- [ ] [P2] 补齐计时边界细节：跳过模式清除 `endAtRef`；钳制时钟回拨（`elapsed >= 0`）与非有限/`Infinity` 统计读值；自动续接时不再同毫秒叠加播放 `end` 与 `start` 提示音（`src/components/Pomodoro.tsx:104-168`、`src/utils/pomodoroState.ts:70-74`、`src/hooks/useSessionStats.ts:25-41`）。
+- [x] [P1] `onSessionsUpdate(nextCount, completedSeconds)` 显式传入本轮完成秒数，移除 `onTick` 的 `queueMicrotask` 竞态（`src/components/Pomodoro.tsx:138-168, 244-248`、`src/hooks/useSessionStats.ts:73-103`）—— 修复每次完成少记 1 秒，以及休眠/后台节流时丢失整段专注时长。
+- [x] [P1] 按模式独立检测时长变更，运行中修改其他模式（如短休/长休）或当前模式时长时不强制中止并清零当前进度（`src/components/Pomodoro.tsx:201-221`）。
+- [x] [P1] 刷新或标签页冻结期间已到期的计时器在 `parseStoredTimerPayload` 中返回 `expired` 标志并在挂载时结算完成；同时 `toggleTimer` 拦截 `timeLeft <= 0`（`src/utils/pomodoroState.ts:68-76`、`src/components/Pomodoro.tsx:224-228, 258-263`）—— 消灭 `00:00` 僵尸运行态。
+- [x] [P2] 专注中点击「重置统计」记录本轮基线偏移，防止 1 秒后被 `totalWorkSeconds - timeLeft` 反弹覆盖（`src/hooks/useSessionStats.ts:73-99`）。
+- [x] [P2] 补齐计时边界细节：跳过模式清除 `endAtRef`；钳制时钟回拨（`elapsed >= 0`）与非有限/`Infinity` 统计读值；自动续接时不再同毫秒叠加播放 `end` 与 `start` 提示音（`src/components/Pomodoro.tsx:104-168`、`src/utils/pomodoroState.ts:70-74`、`src/hooks/useSessionStats.ts:25-41`）。
 
 ### 2.3 PWA 静默更新、离线可用与容错
 
-- [ ] [P1] 修复 `isPageCurrentFor`：复用共享字体匹配规则排除按需加载的 CJK CSS，并在 `onNeedRefresh` 中用 `navigator.serviceWorker.getRegistration()` 兜底读取已存在的 `waiting` SW（`src/utils/pwaUpdate.ts:7-24`、`src/components/PWAPrompt.tsx:43-60`）—— 解决 4 种 CJK 语言静默激活恒失败与微任务竞态。
-- [ ] [P1] `PWAPrompt` 在静默激活生效后复位 `activationRequestedRef.current = false`（`src/components/PWAPrompt.tsx:31, 43-55, 164-172`）—— 修复长驻标签页此后永久忽略自动更新与跨标签刷新提示。
-- [ ] [P1] 首次 SW 受控时同步预热 `"/"`，并去掉 `document-pages` 运行时缓存的 7 天 `maxAgeSeconds`（`vite.config.ts:211-254`、`src/utils/pwaRegistration.ts:103-126`）—— 确保首次安装后及长离线场景可正常离线启动。
-- [ ] [P1] 为懒加载 `SettingsPanel` 包裹局部 `ErrorBoundary`（提供「重试」与「返回主页」）及非空 `<Suspense>` fallback（`src/App.tsx:40, 291-308`）—— 防止切设置加载失败崩毁整页、杀死计时与播放。
-- [ ] [P3] `checkForPwaUpdate` 离线时优先检查已有 `waiting` SW 再返回 `"offline"`（`src/utils/pwaRegistration.ts:60-61`）。
+- [x] [P1] 修复 `isPageCurrentFor`：复用共享字体匹配规则排除按需加载的 CJK CSS，并在 `onNeedRefresh` 中用 `navigator.serviceWorker.getRegistration()` 兜底读取已存在的 `waiting` SW（`src/utils/pwaUpdate.ts:7-24`、`src/components/PWAPrompt.tsx:43-60`）—— 解决 4 种 CJK 语言静默激活恒失败与微任务竞态。
+- [x] [P1] `PWAPrompt` 在静默激活生效后复位 `activationRequestedRef.current = false`（`src/components/PWAPrompt.tsx:31, 43-55, 164-172`）—— 修复长驻标签页此后永久忽略自动更新与跨标签刷新提示。
+- [x] [P1] 首次 SW 受控时同步预热 `"/"`，并去掉 `document-pages` 运行时缓存的 7 天 `maxAgeSeconds`（`vite.config.ts:211-254`、`src/utils/pwaRegistration.ts:103-126`）—— 确保首次安装后及长离线场景可正常离线启动。
+- [x] [P1] 为懒加载 `SettingsPanel` 包裹局部 `ErrorBoundary`（提供「重试」与「返回主页」）及非空 `<Suspense>` fallback（`src/App.tsx:40, 291-308`）—— 防止切设置加载失败崩毁整页、杀死计时与播放。
+- [x] [P3] `checkForPwaUpdate` 离线时优先检查已有 `waiting` SW 再返回 `"offline"`（`src/utils/pwaRegistration.ts:60-61`）。
 
 ### 2.4 任务与设置持久化加固
 
-- [ ] [P2] `TaskManager` 补齐跨标签页 `storage` 同步、写入失败警告提示、输入法组字（`e.nativeEvent.isComposing`）忽略 `Enter`、输入 `maxLength` 限制与截断文本 `title` 提示，并使用函数式 `setTasks`（`src/components/TaskManager.tsx:16-112, 154`）。
-- [ ] [P2] `SettingsPersistence` 跳过首次挂载与 `storage` 跨标签同步时的回写；时长输入加上限并允许退格清空；`SettingsPanel` 全量改用函数式 `onSettingsChange((prev) => ...)`（`src/App.tsx:42-77, 216-232`、`src/utils/settings.ts:5-29`、`src/components/SettingsPanel.tsx:50-266`）。
-- [ ] [P3] 浏览器通知权限非 `"granted"` 时同步将 `notificationsEnabled` 置为 `false`（`src/utils/settings.ts:126-131`）。
+- [x] [P2] `TaskManager` 补齐跨标签页 `storage` 同步、写入失败警告提示、输入法组字（`e.nativeEvent.isComposing`）忽略 `Enter`、输入 `maxLength` 限制与截断文本 `title` 提示，并使用函数式 `setTasks`（`src/components/TaskManager.tsx:16-112, 154`）。
+- [x] [P2] `SettingsPersistence` 跳过首次挂载与 `storage` 跨标签同步时的回写；时长输入加上限并允许退格清空；`SettingsPanel` 全量改用函数式 `onSettingsChange((prev) => ...)`（`src/App.tsx:42-77, 216-232`、`src/utils/settings.ts:5-29`、`src/components/SettingsPanel.tsx:50-266`）。
+- [x] [P3] 浏览器通知权限非 `"granted"` 时同步将 `notificationsEnabled` 置为 `false`（`src/utils/settings.ts:126-131`）。
 
 ---
 

@@ -5,6 +5,7 @@ import { Button } from "./ui/Button";
 
 type ErrorBoundaryProps = {
     children: React.ReactNode;
+    fallback?: (reset: () => void) => React.ReactNode;
 };
 
 type ErrorBoundaryState = {
@@ -72,8 +73,15 @@ export class ErrorBoundary extends React.Component<
         window.location.reload();
     };
 
+    private handleReset = () => {
+        this.setState({ error: null });
+    };
+
     render() {
         if (this.state.error) {
+            if (this.props.fallback) {
+                return this.props.fallback(this.handleReset);
+            }
             return <ErrorFallback onReload={this.handleReload} />;
         }
         return this.props.children;

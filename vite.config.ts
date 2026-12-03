@@ -236,10 +236,18 @@ export default defineConfig({
                 runtimeCaching: [
                     // no-store 绕开 HTTP 缓存：否则 NetworkFirst 也可能拿到旧 HTML
                     {
-                        urlPattern: ({ request, url }) =>
-                            request.mode === "navigate" &&
-                            !url.pathname.startsWith("/api") &&
-                            !/\.(mp3|m4a|flac)$/i.test(url.pathname),
+                        urlPattern: ({ sameOrigin, request, url }) =>
+                            (request.mode === "navigate" &&
+                                !url.pathname.startsWith("/api") &&
+                                !/\.(mp3|m4a|flac)$/i.test(url.pathname)) ||
+                            (sameOrigin &&
+                                (url.pathname === "/" ||
+                                    url.pathname === "/index.html") &&
+                                Boolean(
+                                    request.headers
+                                        .get("accept")
+                                        ?.includes("text/html"),
+                                )),
                         handler: "NetworkFirst",
                         method: "GET",
                         options: {
@@ -248,7 +256,6 @@ export default defineConfig({
                             fetchOptions: { cache: "no-store" },
                             expiration: {
                                 maxEntries: 1,
-                                maxAgeSeconds: 60 * 60 * 24 * 7,
                             },
                         },
                     },

@@ -65,6 +65,7 @@ describe("parseStoredTimerPayload", () => {
             mode: TimerMode.SHORT_BREAK,
             timeLeft: 85,
             isActive: true,
+            expired: false,
         });
     });
 });

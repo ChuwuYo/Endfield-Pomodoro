@@ -1,84 +1,121 @@
-import React, { useEffect, useState } from "react";
-import { MAX_TASKS, STORAGE_KEYS } from "../constants";
+import React, { useEffect, useRef, useState } from "react";
+import { MAX_TASK_TEXT_LENGTH, MAX_TASKS, STORAGE_KEYS } from "../constants";
 import type { Task } from "../types";
 import { Language } from "../types";
 import { createId } from "../utils/createId";
 import { useTranslation } from "../utils/i18n";
+import { useSnackbar } from "./snackbar";
 import { Button, Input, Panel } from "./ui";
 
 interface TaskManagerProps {
     language: Language;
 }
 
+const parseStoredTasks = (saved: string | null): Task[] => {
+    if (!saved) return [];
+    try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+            return parsed.filter(
+                (task): task is Task =>
+                    typeof task === "object" &&
+                    task !== null &&
+                    typeof task.id === "string" &&
+                    typeof task.text === "string" &&
+                    typeof task.completed === "boolean" &&
+                    typeof task.createdAt === "number",
+            );
+        }
+    } catch (e) {
+        console.error("Failed to load tasks", e);
+    }
+    return [];
+};
+
+const readStoredTasks = (): Task[] => {
+    try {
+        return parseStoredTasks(localStorage.getItem(STORAGE_KEYS.TASKS));
+    } catch (e) {
+        console.error("Failed to read tasks", e);
+        return [];
+    }
+};
+
+const writeStoredTasks = (tasks: Task[]): boolean => {
+    try {
+        localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+        return true;
+    } catch (error) {
+        console.error("Failed to persist tasks", error);
+        return false;
+    }
+};
+
 const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
     const t = useTranslation(language);
+    const snackbar = useSnackbar();
 
-    const [tasks, setTasks] = useState<Task[]>(() => {
-        let saved: string | null = null;
-        try {
-            saved = localStorage.getItem(STORAGE_KEYS.TASKS);
-        } catch (e) {
-            console.error("Failed to read tasks", e);
-        }
-        if (saved) {
-            try {
-                const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed)) {
-                    return parsed.filter(
-                        (task): task is Task =>
-                            typeof task === "object" &&
-                            task !== null &&
-                            typeof task.id === "string" &&
-                            typeof task.text === "string" &&
-                            typeof task.completed === "boolean" &&
-                            typeof task.createdAt === "number",
-                    );
-                }
-            } catch (e) {
-                console.error("Failed to load tasks", e);
-            }
-        }
-        return [];
-    });
-
+    const [tasks, setTasks] = useState<Task[]>(readStoredTasks);
     const [inputValue, setInputValue] = useState("");
+    const skipPersistTasksRef = useRef<Task[] | null>(tasks);
 
     useEffect(() => {
-        try {
-            localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
-        } catch (error) {
-            console.error("Failed to persist tasks", error);
+        if (skipPersistTasksRef.current === tasks) {
+            return;
         }
-    }, [tasks]);
+        skipPersistTasksRef.current = tasks;
+        if (!writeStoredTasks(tasks)) {
+            snackbar.show({
+                id: "tasks-persist-failed",
+                messageKey: "TASKS_PERSIST_FAILED",
+                tone: "warning",
+            });
+        }
+    }, [tasks, snackbar]);
+
+    useEffect(() => {
+        const handleStorage = (e: StorageEvent) => {
+            if (e.key !== null && e.key !== STORAGE_KEYS.TASKS) return;
+            const nextTasks = parseStoredTasks(e.newValue);
+            skipPersistTasksRef.current = nextTasks;
+            setTasks(nextTasks);
+        };
+        window.addEventListener("storage", handleStorage);
+        return () => window.removeEventListener("storage", handleStorage);
+    }, []);
 
     const addTask = () => {
-        if (!inputValue.trim()) return;
-        if (tasks.length >= MAX_TASKS) return;
-
-        const newTask: Task = {
-            id: createId(),
-            text: inputValue.trim(),
-            completed: false,
-            createdAt: Date.now(),
-        };
-        setTasks([...tasks, newTask]);
+        const trimmed = inputValue.trim().slice(0, MAX_TASK_TEXT_LENGTH);
+        if (!trimmed || tasks.length >= MAX_TASKS) return;
+        setTasks((prev) => {
+            if (prev.length >= MAX_TASKS) return prev;
+            return [
+                ...prev,
+                {
+                    id: createId(),
+                    text: trimmed,
+                    completed: false,
+                    createdAt: Date.now(),
+                },
+            ];
+        });
         setInputValue("");
     };
 
     const toggleTask = (id: string) => {
-        setTasks(
-            tasks.map((task) =>
+        setTasks((prev) =>
+            prev.map((task) =>
                 task.id === id ? { ...task, completed: !task.completed } : task,
             ),
         );
     };
 
     const deleteTask = (id: string) => {
-        setTasks(tasks.filter((task) => task.id !== id));
+        setTasks((prev) => prev.filter((task) => task.id !== id));
     };
 
     const clearCompleted = () => {
-        setTasks(tasks.filter((task) => !task.completed));
+        setTasks((prev) => prev.filter((task) => !task.completed));
     };
 
     const isFull = tasks.length >= MAX_TASKS;
@@ -100,13 +137,21 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                     <div className="flex-1 min-w-0">
                         <Input
                             value={inputValue}
+                            maxLength={MAX_TASK_TEXT_LENGTH}
                             onChange={(e) => setInputValue(e.target.value)}
                             placeholder={
                                 isFull
                                     ? t("CAPACITY_REACHED")
                                     : t("ADD_TASK_PLACEHOLDER")
                             }
-                            onKeyDown={(e) => e.key === "Enter" && addTask()}
+                            onKeyDown={(e) => {
+                                if (
+                                    e.key === "Enter" &&
+                                    !e.nativeEvent.isComposing
+                                ) {
+                                    addTask();
+                                }
+                            }}
                             className="w-full"
                             disabled={isFull}
                         />
@@ -151,6 +196,7 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                                             )}
                                         </button>
                                         <span
+                                            title={task.text}
                                             className={`font-ui-mono text-ui-sm truncate transition-all ${task.completed ? "line-through text-theme-dim" : "text-theme-text"}`}
                                         >
                                             {task.text}

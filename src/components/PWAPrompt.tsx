@@ -29,6 +29,7 @@ export function PWAPrompt() {
     const intervalRef = useRef<number | null>(null);
     const lastVisibilityCheckRef = useRef<number>(0);
     const activationRequestedRef = useRef(false);
+    const silentResetCleanupRef = useRef<(() => void) | null>(null);
     const interactedRef = useRef(false);
     const [updatePending, setUpdatePending] = useState(false);
     const [promptRequest, setPromptRequest] = useState(0);
@@ -41,10 +42,46 @@ export function PWAPrompt() {
 
     const { updateServiceWorker } = useRegisterSW({
         async onNeedRefresh() {
-            const waiting = registrationRef.current?.waiting;
+            const reg =
+                registrationRef.current ??
+                (await navigator.serviceWorker?.getRegistration?.()) ??
+                null;
+            if (reg && !registrationRef.current) {
+                registrationRef.current = reg;
+            }
+            const waiting = reg?.waiting;
             if (waiting && (await isPageCurrentFor(waiting.scriptURL))) {
                 activationRequestedRef.current = true;
-                void updateServiceWorker(true);
+                silentResetCleanupRef.current?.();
+                const resetFlag = () => {
+                    silentResetCleanupRef.current = null;
+                    clearTimeout(fallbackTimer);
+                    navigator.serviceWorker?.removeEventListener?.(
+                        "controllerchange",
+                        resetFlag,
+                    );
+                    queueMicrotask(() => {
+                        activationRequestedRef.current = false;
+                    });
+                };
+                const fallbackTimer = window.setTimeout(
+                    resetFlag,
+                    SW_ACTIVATION_RELOAD_FALLBACK_MS,
+                );
+                navigator.serviceWorker?.addEventListener?.(
+                    "controllerchange",
+                    resetFlag,
+                );
+                silentResetCleanupRef.current = () => {
+                    clearTimeout(fallbackTimer);
+                    navigator.serviceWorker?.removeEventListener?.(
+                        "controllerchange",
+                        resetFlag,
+                    );
+                };
+                void updateServiceWorker(true).catch(() => {
+                    resetFlag();
+                });
                 return;
             }
             markUpdatePending();
@@ -152,6 +189,7 @@ export function PWAPrompt() {
             window.removeEventListener("vite:preloadError", checkForUpdate);
             window.removeEventListener("online", checkForUpdate);
             unsubscribeUpdatePrompt();
+            silentResetCleanupRef.current?.();
             if (intervalRef.current) {
                 clearInterval(intervalRef.current);
             }
