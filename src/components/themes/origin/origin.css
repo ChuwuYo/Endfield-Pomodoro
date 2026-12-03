@@ -101,9 +101,11 @@ html[data-theme="ORIGIN"] .ef-btn--primary {
         filter 160ms ease;
 }
 
-html[data-theme="ORIGIN"] .ef-btn--primary:hover:not(:disabled) {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+    html[data-theme="ORIGIN"] .ef-btn--primary:hover:not(:disabled) {
+        filter: brightness(1.08);
+        transform: translateY(-1px);
+    }
 }
 
 html[data-theme="ORIGIN"] .ef-btn--secondary {

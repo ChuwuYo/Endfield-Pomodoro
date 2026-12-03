@@ -17,7 +17,10 @@ export const BackgroundLayer: React.FC<{ theme?: ThemePreset }> = ({
         THEME_REGISTRY[DEFAULT_THEME].Background;
 
     return (
-        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div
+            className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
+            aria-hidden="true"
+        >
             <ErrorBoundary key={resolvedTheme} fallback={FALLBACK_EMPTY}>
                 <Suspense fallback={null}>
                     <Background />

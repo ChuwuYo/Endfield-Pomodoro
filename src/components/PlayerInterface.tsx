@@ -386,7 +386,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                                             className="w-full h-full origin-left bg-theme-primary/80 relative pointer-events-none"
                                             style={{
                                                 transform: `scaleX(${clamp(displayTime / duration, 0, 1)})`,
-                                                filter: "drop-shadow(0 0 4px rgba(var(--color-primary), 0.6))",
+                                                filter: "drop-shadow(0 0 4px color-mix(in srgb, var(--color-primary) 60%, transparent))",
                                             }}
                                         >
                                             <div className="absolute inset-0 bg-gradient-to-r from-theme-primary/20 to-transparent animate-pulse-fast"></div>
@@ -508,7 +508,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                 <div className="flex-1 h-9 flex items-center gap-2 px-2 border border-theme-highlight/30 rounded-sm bg-black/10">
                     <button
                         type="button"
-                        className="bg-transparent border-0 p-0 inline-flex items-center text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors"
+                        className="bg-transparent border-0 p-0 min-w-6 min-h-6 inline-flex items-center justify-center text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors"
                         aria-label={
                             displayVolume === 0 ? t("UNMUTE") : t("MUTE")
                         }

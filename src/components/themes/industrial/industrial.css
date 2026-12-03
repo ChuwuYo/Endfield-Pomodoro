@@ -31,6 +31,10 @@ html[data-theme="INDUSTRIAL"] .ef-panel__title button:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-base) 10%, transparent);
 }
 
+html[data-theme="INDUSTRIAL"] .ef-panel__title button:focus-visible {
+    outline-color: var(--color-base);
+}
+
 html[data-theme="INDUSTRIAL"] .ef-panel__title::before {
     content: "";
     align-self: stretch;

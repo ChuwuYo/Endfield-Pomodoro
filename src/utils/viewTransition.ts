@@ -2,7 +2,10 @@ import { flushSync } from "react-dom";
 
 export type ViewTransitionKind = "theme" | "view";
 
-type ViewTransitionLike = { finished: Promise<void> };
+type ViewTransitionLike = {
+    ready?: Promise<void>;
+    finished: Promise<void>;
+};
 type DocumentWithViewTransition = Document & {
     startViewTransition?: (update: () => void) => ViewTransitionLike;
 };
@@ -45,8 +48,14 @@ export const runViewTransition = (
     const token = ++activeToken;
     root.dataset.vt = kind;
     const restore = kind === "theme" ? suppressTransitions() : null;
-    const cleanup = () => {
+    let restored = false;
+    const restoreOnce = () => {
+        if (restored) return;
+        restored = true;
         restore?.();
+    };
+    const cleanup = () => {
+        restoreOnce();
         if (token === activeToken) delete root.dataset.vt;
     };
 
@@ -54,6 +63,7 @@ export const runViewTransition = (
         const transition = doc.startViewTransition(() => {
             flushSync(update);
         });
+        transition.ready?.then(restoreOnce, restoreOnce);
         transition.finished.then(cleanup, cleanup);
     } catch {
         cleanup();

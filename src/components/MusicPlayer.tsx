@@ -211,12 +211,14 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     }, [resolvedEnabled, dataLoading, dataError, metingData, playOnline]);
 
     const mediaSessionSong = player.currentSong;
+    const mediaSessionTitle = mediaSessionSong?.name || t("UNKNOWN_TRACK");
+    const mediaSessionArtist = mediaSessionSong?.artist || t("UNKNOWN_ARTIST");
     useMediaSession({
         enabled: resolvedEnabled && !dataLoading && !dataError,
         track: mediaSessionSong
             ? {
-                  title: mediaSessionSong.name,
-                  artist: mediaSessionSong.artist,
+                  title: mediaSessionTitle,
+                  artist: mediaSessionArtist,
                   cover: mediaSessionSong.cover,
               }
             : null,
@@ -420,9 +422,14 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     useEffect(() => {
         if (!isListOpen) return;
         const rafId = requestAnimationFrame(() => {
-            itemRefs.current
-                .get(player.currentIndex)
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            itemRefs.current.get(player.currentIndex)?.scrollIntoView({
+                behavior: window.matchMedia?.(
+                    "(prefers-reduced-motion: reduce)",
+                ).matches
+                    ? "auto"
+                    : "smooth",
+                block: "center",
+            });
         });
         return () => cancelAnimationFrame(rafId);
     }, [isListOpen, player.currentIndex]);
@@ -482,7 +489,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 <button
                     type="button"
                     onClick={closePlaylist}
-                    className="hover:text-theme-primary cursor-pointer"
+                    className="hover:text-theme-primary min-w-6 min-h-6 inline-flex items-center justify-center cursor-pointer"
                     aria-label={t("CLOSE_PLAYLIST")}
                     title={t("CLOSE_PLAYLIST")}
                 >
@@ -523,10 +530,10 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                 {String(index + 1).padStart(2, "0")}
                             </span>
                             <span className="flex-1 truncate mr-2">
-                                {song.name}
+                                {song.name || t("UNKNOWN_TRACK")}
                             </span>
                             <span className="text-theme-dim truncate max-w-[var(--size-track-meta)] text-right">
-                                {song.artist}
+                                {song.artist || t("UNKNOWN_ARTIST")}
                             </span>
                             {index === player.currentIndex && (
                                 <Icon
@@ -548,8 +555,8 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 currentTime={player.currentTime}
                 duration={player.duration}
                 volume={player.volume}
-                currentTrackName={player.currentSong.name}
-                currentArtist={player.currentSong.artist}
+                currentTrackName={player.currentSong.name || t("UNKNOWN_TRACK")}
+                currentArtist={player.currentSong.artist || t("UNKNOWN_ARTIST")}
                 coverUrl={player.currentSong.cover}
                 playlistCount={playlist.length}
                 currentIndex={player.currentIndex}

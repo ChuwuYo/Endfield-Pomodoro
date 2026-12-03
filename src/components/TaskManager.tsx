@@ -185,32 +185,36 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                             {tasks.map((task) => (
                                 <div
                                     key={task.id}
-                                    className={`group flex items-center justify-between p-3 border border-theme-highlight/50 bg-black/20 hover:bg-theme-highlight/20 transition-all duration-300 ${task.completed ? "opacity-50" : ""}`}
+                                    className={`group flex items-center justify-between p-3 border border-theme-highlight/50 bg-black/20 hover:bg-theme-highlight/20 transition-[background-color,opacity,border-color] duration-200 ${task.completed ? "opacity-50" : ""}`}
                                 >
                                     <div className="flex items-center gap-3 overflow-hidden flex-1 min-w-0">
                                         <button
                                             onClick={() => toggleTask(task.id)}
-                                            className={`w-4 h-4 flex-shrink-0 border flex items-center justify-center transition-colors ${task.completed ? "bg-theme-primary border-theme-primary text-black" : "border-theme-dim hover:border-theme-primary"}`}
+                                            className="min-w-6 min-h-6 -m-1 inline-flex items-center justify-center flex-shrink-0 cursor-pointer"
                                             title={t("TOGGLE_TASK")}
                                             aria-label={t("TOGGLE_TASK")}
                                         >
-                                            {task.completed && (
-                                                <Icon
-                                                    name="ri-check-line"
-                                                    className="icon-ui-xs font-bold"
-                                                />
-                                            )}
+                                            <span
+                                                className={`w-4 h-4 border flex items-center justify-center transition-colors ${task.completed ? "bg-theme-primary border-theme-primary text-black" : "border-theme-dim hover:border-theme-primary"}`}
+                                            >
+                                                {task.completed && (
+                                                    <Icon
+                                                        name="ri-check-line"
+                                                        className="icon-ui-xs font-bold"
+                                                    />
+                                                )}
+                                            </span>
                                         </button>
                                         <span
                                             title={task.text}
-                                            className={`font-ui-mono text-ui-sm truncate transition-all ${task.completed ? "line-through text-theme-dim" : "text-theme-text"}`}
+                                            className={`font-ui-mono text-ui-sm truncate transition-colors duration-150 ${task.completed ? "line-through text-theme-dim" : "text-theme-text"}`}
                                         >
                                             {task.text}
                                         </span>
                                     </div>
                                     <button
                                         onClick={() => deleteTask(task.id)}
-                                        className="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-theme-dim hover:text-red-500 transition-all px-2 flex-shrink-0"
+                                        className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-theme-dim hover:text-red-500 transition-[opacity,color] duration-150 min-w-6 min-h-6 inline-flex items-center justify-center flex-shrink-0"
                                         title={t("DELETE_TASK")}
                                         aria-label={t("DELETE_TASK")}
                                     >
@@ -229,9 +233,9 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                     <div className="mt-4 pt-2 border-t border-theme-highlight flex justify-end shrink-0">
                         <button
                             onClick={clearCompleted}
-                            className="text-ui-micro font-ui-mono uppercase tracking-ui-widest text-theme-dim hover:text-theme-primary transition-colors flex items-center gap-1"
-                            title={t("CLEAR_ALL_TASKS")}
-                            aria-label={t("CLEAR_ALL_TASKS")}
+                            className="text-ui-micro font-ui-mono uppercase tracking-ui-widest text-theme-dim hover:text-theme-primary transition-colors flex items-center gap-1 min-h-6"
+                            title={t("CLEAR_COMPLETED")}
+                            aria-label={t("CLEAR_COMPLETED")}
                         >
                             [{t("CLEAR_COMPLETED")}]
                         </button>

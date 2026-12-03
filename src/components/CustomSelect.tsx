@@ -52,9 +52,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         };
 
         if (isOpen) {
-            document.addEventListener("mousedown", handleClickOutside);
+            document.addEventListener("pointerdown", handleClickOutside);
             return () =>
-                document.removeEventListener("mousedown", handleClickOutside);
+                document.removeEventListener("pointerdown", handleClickOutside);
         }
     }, [isOpen]);
 
@@ -158,7 +158,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                     isOpen ? optionId(activeIndex) : undefined
                 }
                 aria-labelledby={ariaLabelledBy}
-                className="w-full bg-theme-highlight/20 border border-theme-highlight text-theme-text font-ui-mono text-ui-sm leading-ui-none px-4 h-form-control focus:border-theme-primary hover:bg-theme-highlight/10 transition-all duration-300 flex items-center justify-between group cursor-pointer"
+                className="w-full bg-theme-highlight/20 border border-theme-highlight text-theme-text font-ui-mono text-ui-sm leading-ui-none px-4 h-form-control focus:border-theme-primary hover:bg-theme-highlight/10 transition-[border-color,background-color] duration-200 flex items-center justify-between group cursor-pointer"
             >
                 <span className="truncate">{triggerLabel}</span>
                 <Icon
@@ -171,7 +171,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 <div
                     id={listboxId}
                     role="listbox"
-                    className="absolute top-full left-0 right-0 mt-1 bg-theme-surface border border-theme-primary shadow-[0_4px_20px_rgba(0,0,0,0.5)] z-50 max-h-64 overflow-y-auto custom-scrollbar"
+                    className="ef-dropdown-enter absolute top-full left-0 right-0 mt-1 bg-theme-surface border border-theme-primary shadow-[0_4px_20px_rgba(0,0,0,0.5)] z-50 max-h-64 overflow-y-auto custom-scrollbar"
                 >
                     {options.map((option, index) => (
                         <button
@@ -184,7 +184,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                             onMouseDown={(e) => e.preventDefault()}
                             onMouseEnter={() => setActiveIndex(index)}
                             onClick={() => commit(index)}
-                            className={`w-full text-left px-4 min-h-form-control font-ui-mono text-ui-sm leading-ui-none transition-all duration-200 border-b border-theme-highlight/30 border-l-2 last:border-b-0 cursor-pointer ${
+                            className={`w-full text-left px-4 min-h-form-control font-ui-mono text-ui-sm leading-ui-none transition-[color,background-color,border-color] duration-150 border-b border-theme-highlight/30 border-l-2 last:border-b-0 cursor-pointer ${
                                 index === activeIndex
                                     ? "bg-theme-primary/20 text-theme-primary border-l-theme-primary"
                                     : option.value === value

@@ -449,7 +449,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
                         )}
 
                         <svg
-                            className="absolute w-full h-full transform -rotate-90 drop-shadow-[0_0_15px_rgba(var(--color-primary),0.2)]"
+                            className="absolute w-full h-full transform -rotate-90 drop-shadow-[0_0_15px_color-mix(in_srgb,var(--color-primary)_20%,transparent)]"
                             viewBox="0 0 256 256"
                         >
                             <defs>
@@ -532,7 +532,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
                                 {formatTime(timeLeft)}
                             </span>
                             <span
-                                className="text-ui-xs text-theme-dim font-ui-mono mt-2 tracking-ui-signal uppercase animate-pulse"
+                                className="text-ui-xs text-theme-dim font-ui-mono mt-2 tracking-ui-signal uppercase"
                                 aria-hidden="true"
                             >
                                 {t("TIME_REMAINING")}

@@ -8,11 +8,11 @@ export const Panel: React.FC<{
     const resolvedClassName = className ?? "";
     return (
         <div
-            className={`ef-panel relative bg-theme-surface/80 border border-theme-highlight backdrop-blur-md min-h-0 ${resolvedClassName} shadow-[0_4px_20px_rgba(0,0,0,0.5)] transition-all duration-300`}
+            className={`ef-panel relative bg-theme-surface/80 border border-theme-highlight backdrop-blur-md min-h-0 ${resolvedClassName} shadow-[0_4px_20px_rgba(0,0,0,0.5)] transition-[background-color,border-color,box-shadow] duration-300`}
         >
             {title && (
                 <div className="ef-panel__title absolute -top-3 left-4 bg-theme-base px-2 text-ui-micro font-ui-mono text-theme-primary uppercase tracking-ui-panel border border-theme-primary/30 flex items-center gap-2 shadow-sm z-20">
-                    <span className="ef-panel__dot w-1.5 h-1.5 bg-theme-primary animate-pulse"></span>
+                    <span className="ef-panel__dot w-1.5 h-1.5 bg-theme-primary"></span>
                     {title}
                 </div>
             )}

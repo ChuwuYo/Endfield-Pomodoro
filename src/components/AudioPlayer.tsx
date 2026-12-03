@@ -143,7 +143,11 @@ const AudioPlayer: React.FC<{
                 const itemEl = itemRefs.current.get(localPlayer.currentIndex);
                 if (itemEl) {
                     itemEl.scrollIntoView({
-                        behavior: "smooth",
+                        behavior: window.matchMedia?.(
+                            "(prefers-reduced-motion: reduce)",
+                        ).matches
+                            ? "auto"
+                            : "smooth",
                         block: "center",
                     });
                 }
@@ -251,19 +255,19 @@ const AudioPlayer: React.FC<{
                                     aria-modal="true"
                                     aria-labelledby="local-playlist-title"
                                     tabIndex={-1}
-                                    className="w-full max-w-lg bg-theme-base/95 border border-theme-primary/50 shadow-[0_0_50px_rgba(0,0,0,0.8)] relative flex flex-col max-h-[80vh] z-10 outline-none"
+                                    className="ef-modal-enter w-full max-w-lg bg-theme-base/95 border border-theme-primary/50 shadow-[0_0_50px_rgba(0,0,0,0.8)] relative flex flex-col max-h-[80dvh] z-10 outline-none"
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <div className="flex items-center justify-between p-4 border-b border-theme-highlight bg-theme-surface/50">
-                                        <h3
+                                        <h2
                                             id="local-playlist-title"
                                             className="font-ui-mono text-ui-sm uppercase text-theme-primary tracking-ui-widest"
                                         >
                                             {t("PLAYLIST_TITLE")}
-                                        </h3>
+                                        </h2>
                                         <button
                                             onClick={closePlaylist}
-                                            className="text-theme-dim hover:text-theme-primary p-1 cursor-pointer"
+                                            className="text-theme-dim hover:text-theme-primary p-1 min-w-6 min-h-6 inline-flex items-center justify-center cursor-pointer"
                                             aria-label={t("CLOSE_PLAYLIST")}
                                             title={t("CLOSE_PLAYLIST")}
                                         >
@@ -299,7 +303,7 @@ const AudioPlayer: React.FC<{
                                                                         idx,
                                                                     );
                                                             }}
-                                                            className={`flex items-start p-3 border border-transparent hover:bg-theme-highlight/20 hover:border-theme-highlight/50 transition-all duration-200 group ${idx === localPlayer.currentIndex ? "bg-theme-primary/10 border-theme-primary/30" : ""}`}
+                                                            className={`flex items-start p-3 border border-transparent hover:bg-theme-highlight/20 hover:border-theme-highlight/50 transition-colors duration-200 group ${idx === localPlayer.currentIndex ? "bg-theme-primary/10 border-theme-primary/30" : ""}`}
                                                         >
                                                             <button
                                                                 type="button"
@@ -368,7 +372,7 @@ const AudioPlayer: React.FC<{
                                                                         idx,
                                                                     );
                                                                 }}
-                                                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-theme-dim hover:text-red-500 transition-all px-2 flex-shrink-0 self-center cursor-pointer"
+                                                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-theme-dim hover:text-red-500 transition-[opacity,color] duration-150 min-w-6 min-h-6 inline-flex items-center justify-center flex-shrink-0 self-center cursor-pointer"
                                                                 title={t(
                                                                     "DELETE_TRACK",
                                                                 )}
@@ -408,7 +412,7 @@ const AudioPlayer: React.FC<{
                                             onClick={() =>
                                                 fileInputRef.current?.click()
                                             }
-                                            className="text-ui-xs font-ui-mono border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-black px-4 py-1 transition-all uppercase flex items-center gap-1 cursor-pointer"
+                                            className="text-ui-xs font-ui-mono border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-black px-4 py-1 min-h-6 transition-colors duration-150 uppercase flex items-center gap-1 cursor-pointer"
                                         >
                                             <Icon
                                                 name="ri-add-line"

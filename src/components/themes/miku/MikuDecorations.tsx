@@ -10,10 +10,12 @@ const MikuCharacter: React.FC<{ footerHeight: number }> = ({
         <div
             className="fixed left-1/2 -translate-x-1/2 z-[5] pointer-events-none"
             style={{ bottom: footerHeight }}
+            aria-hidden="true"
+            data-miku-character
         >
             <img
                 src={mikuCharImg}
-                alt="Miku"
+                alt=""
                 width={222}
                 height={288}
                 decoding="async"
@@ -29,10 +31,11 @@ const MikuLogo: React.FC<{ footerHeight: number }> = ({ footerHeight }) => {
         <div
             className="fixed right-4 md:right-8 z-[5] pointer-events-none"
             style={{ bottom: footerHeight }}
+            aria-hidden="true"
         >
             <img
                 src={mikuLogoImg}
-                alt="Miku Logo"
+                alt=""
                 width={64}
                 height={64}
                 decoding="async"

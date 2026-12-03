@@ -122,12 +122,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             >
                 <div className="space-y-10">
                     <div className="space-y-4">
-                        <h3 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
+                        <h2 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
                             <span>{t("CYCLE_PARAMETERS")}</span>
                             <span className="text-ui-micro opacity-50">
                                 CONFIG_SECTOR_01
                             </span>
-                        </h3>
+                        </h2>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div>
                                 <label
@@ -226,12 +226,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </div>
 
                     <div className="space-y-4">
-                        <h3 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
+                        <h2 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
                             <span>{t("INTERFACE_CUSTOMIZATION")}</span>
                             <span className="text-ui-micro opacity-50">
                                 CONFIG_SECTOR_02
                             </span>
-                        </h3>
+                        </h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
                                 <label
@@ -286,12 +286,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </div>
 
                     <div className="space-y-4">
-                        <h3 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
+                        <h2 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
                             <span>{t("AUTOMATION_FEEDBACK")}</span>
                             <span className="text-ui-micro opacity-50">
                                 CONFIG_SECTOR_03
                             </span>
-                        </h3>
+                        </h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <Checkbox
                                 checked={settings.autoStartBreaks}
@@ -372,12 +372,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </div>
 
                     <div className="space-y-4">
-                        <h3 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
+                        <h2 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
                             <span>{t("ONLINE_MUSIC_CONFIG")}</span>
                             <span className="text-ui-micro opacity-50">
                                 CONFIG_SECTOR_04
                             </span>
-                        </h3>
+                        </h2>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div>
                                 <label

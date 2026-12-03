@@ -32,7 +32,7 @@ export const Input: React.FC<InputProps> = ({
                 value={value}
                 min={min}
                 max={max}
-                className={`bg-theme-highlight/20 border border-theme-highlight text-theme-text font-ui-mono text-ui-sm leading-ui-none px-4 h-form-control focus:border-theme-primary w-full min-w-0 placeholder-theme-dim/70 transition-all duration-300 ${onStep ? "pr-15" : ""}`}
+                className={`bg-theme-highlight/20 border border-theme-highlight text-theme-text font-ui-mono text-[16px] md:text-ui-sm leading-ui-none px-4 h-form-control focus:border-theme-primary w-full min-w-0 placeholder-theme-dim/70 transition-[border-color,background-color] duration-200 ${onStep ? "pr-15" : ""}`}
             />
             <div className="absolute bottom-0 left-0 h-[1px] w-full bg-theme-primary scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500"></div>
             {onStep && (
@@ -44,6 +44,7 @@ export const Input: React.FC<InputProps> = ({
                         type="button"
                         tabIndex={-1}
                         disabled={!canDecrement}
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => onStep(-1)}
                         className="w-7 flex items-center justify-center text-theme-dim transition-colors duration-150 hover:text-theme-primary hover:bg-theme-highlight/10 active:text-theme-primary disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-theme-dim cursor-pointer"
                     >
@@ -56,6 +57,7 @@ export const Input: React.FC<InputProps> = ({
                         type="button"
                         tabIndex={-1}
                         disabled={!canIncrement}
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => onStep(1)}
                         className="w-7 flex items-center justify-center text-theme-dim transition-colors duration-150 hover:text-theme-primary hover:bg-theme-highlight/10 active:text-theme-primary border-l border-theme-highlight/20 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-theme-dim cursor-pointer"
                     >

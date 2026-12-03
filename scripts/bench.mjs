@@ -581,7 +581,10 @@ const run = async () => {
             "TACTICAL",
             ".tactical-dot-grid",
         );
-        const mikuDomNodes = await measureThemeNodes("MIKU", 'img[alt="Miku"]');
+        const mikuDomNodes = await measureThemeNodes(
+            "MIKU",
+            "[data-miku-character]",
+        );
 
         const dist = await dirBytes(DIST);
         const precache = await precacheManifest();

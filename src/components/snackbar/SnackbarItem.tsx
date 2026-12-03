@@ -27,12 +27,11 @@ const toneIconClass: Record<SnackbarTone, string> = {
 
 function snackbarA11y(tone: SnackbarTone): {
     role: "status" | "alert";
-    "aria-live": "polite" | "assertive";
 } {
     if (tone === "error" || tone === "warning") {
-        return { role: "alert", "aria-live": "assertive" };
+        return { role: "alert" };
     }
-    return { role: "status", "aria-live": "polite" };
+    return { role: "status" };
 }
 
 export function SnackbarItem({
@@ -65,7 +64,7 @@ export function SnackbarItem({
                         <button
                             type="button"
                             onClick={onAction}
-                            className="text-ui-micro font-ui-mono px-2 py-1 text-theme-primary border border-theme-primary/50 hover:border-theme-primary hover:bg-theme-primary/10 transition-all rounded-sm cursor-pointer"
+                            className="text-ui-micro font-ui-mono px-2 py-1 min-h-6 text-theme-primary border border-theme-primary/50 hover:border-theme-primary hover:bg-theme-primary/10 transition-colors duration-150 rounded-sm cursor-pointer"
                         >
                             {actionLabel}
                         </button>
@@ -74,7 +73,7 @@ export function SnackbarItem({
                 <button
                     type="button"
                     onClick={onDismiss}
-                    className="p-1 hover:bg-theme-primary/10 rounded transition-colors group flex-shrink-0 cursor-pointer"
+                    className="p-1 min-w-6 min-h-6 inline-flex items-center justify-center hover:bg-theme-primary/10 rounded transition-colors group flex-shrink-0 cursor-pointer"
                     aria-label={dismissLabel}
                     title={dismissLabel}
                 >

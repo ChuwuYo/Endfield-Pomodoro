@@ -215,6 +215,10 @@ html[data-theme="AZURE"] .ef-panel__title button:hover:not(:disabled) {
     background: rgb(255 255 255 / 0.15);
 }
 
+html[data-theme="AZURE"] .ef-panel__title button:focus-visible {
+    outline-color: #fff;
+}
+
 html[data-theme="AZURE"] .ef-panel__corner {
     border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
 }
@@ -233,12 +237,15 @@ html[data-theme="AZURE"] .ef-btn--primary {
     transition:
         background-position 0.5s ease,
         filter 0.2s ease,
-        transform 0.2s ease;
+        transform 0.2s ease,
+        scale 120ms ease;
 }
 
-html[data-theme="AZURE"] .ef-btn--primary:hover:not(:disabled) {
-    background-position: 0 0;
-    filter: brightness(1.1);
+@media (hover: hover) and (pointer: fine) {
+    html[data-theme="AZURE"] .ef-btn--primary:hover:not(:disabled) {
+        background-position: 0 0;
+        filter: brightness(1.1);
+    }
 }
 
 html[data-theme="AZURE"] .ef-btn--primary:focus-visible {

@@ -136,12 +136,8 @@ const parseMetingResponse = (data: unknown): MusicTrack[] => {
                     asId(item.id) ||
                     asId(item.song_id) ||
                     trackIdFromUrl(rawUrl),
-                name:
-                    asText(item.name) || asText(item.title) || "Unknown Track",
-                artist:
-                    asText(item.artist) ||
-                    asText(item.author) ||
-                    "Unknown Artist",
+                name: asText(item.name) || asText(item.title),
+                artist: asText(item.artist) || asText(item.author),
                 url: sanitizedUrl,
                 cover: sanitizeRemoteMediaUrl(
                     asText(item.pic) || asText(item.cover),

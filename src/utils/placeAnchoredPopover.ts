@@ -33,7 +33,7 @@ export const computeAnchoredPopoverPlacement = (
 
     const spaceBelow = viewport.height - anchorRect.bottom - gap - padding;
     const spaceAbove = anchorRect.top - gap - padding;
-    const openBelow = spaceBelow >= minHeight;
+    const openBelow = spaceBelow >= minHeight || spaceBelow > spaceAbove;
     const available = Math.max(0, openBelow ? spaceBelow : spaceAbove);
     const maxHeight = Math.min(maxHeightCap, available);
 
@@ -93,6 +93,9 @@ export const applyAnchoredPopoverPlacement = (
     popover.style.width = placement.width;
     popover.style.maxHeight = placement.maxHeight;
     popover.style.right = "auto";
+    popover.style.transformOrigin = placement.openBelow
+        ? "top center"
+        : "bottom center";
 
     return placement;
 };

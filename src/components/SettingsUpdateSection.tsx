@@ -67,12 +67,12 @@ export const SettingsUpdateSection: React.FC<SettingsUpdateSectionProps> = ({
 
     return (
         <div className="space-y-4">
-            <h3 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
+            <h2 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
                 <span>{t("APP_UPDATE")}</span>
                 <span className="text-ui-micro opacity-50">
                     CONFIG_SECTOR_05
                 </span>
-            </h3>
+            </h2>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <span className="block text-ui-micro font-ui-mono text-theme-dim uppercase tracking-ui-wider">
                     {t("CHECK_UPDATE_HINT")}

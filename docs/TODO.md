@@ -113,28 +113,28 @@
 ### 4.1 主题对比度与颜色令牌（暂缓：涉及配色调整的条目先不做，后续边看界面边决定是否改色）
 
 - [ ] [暂缓][P0] 新增 `--color-on-primary`（及浅色主题 ink 令牌），校准 `INDUSTRIAL`（默认）、`MIKU`、`AZURE` 与 `TACTICAL` 错误色，使全部主按钮、标签与状态文字达到 WCAG 1.4.3 AA（>= 4.5:1）（`src/config/themes.ts:80-123`、`src/components/ui/Button.tsx:14`、`src/components/ThemeSelector/index.tsx:95`）。
-- [ ] [P1] 修复 3 处对 Hex 变量无效的 `rgba(var(--color-primary), ...)` 发光阴影，统一改用 `color-mix(in srgb, var(--color-primary) <pct>%, transparent)`（`src/components/ui/Button.tsx:14`、`src/components/Pomodoro.tsx:339`、`src/components/PlayerInterface.tsx:346`）。
-- [ ] [P1] 为 `.playlist-dropdown` 补充 `color-mix(in srgb, var(--color-surface) 92%, transparent)` 底色，解决全透明导致的文字重影（`src/index.css:430-445`）。
+- [x] [P1] 修复 3 处对 Hex 变量无效的 `rgba(var(--color-primary), ...)` 发光阴影，统一改用 `color-mix(in srgb, var(--color-primary) <pct>%, transparent)`（`src/components/ui/Button.tsx:14`、`src/components/Pomodoro.tsx:339`、`src/components/PlayerInterface.tsx:346`）。
+- [x] [P1] 为 `.playlist-dropdown` 补充 `color-mix(in srgb, var(--color-surface) 92%, transparent)` 底色，解决全透明导致的文字重影（`src/index.css:430-445`）。
 - [ ] [暂缓][P1] 清理泄漏到浅色主题的硬编码 `bg-black/*`、`text-black` 与 `red-*`，全部改用语义颜色和阴影令牌（`Button.tsx`、`TaskManager.tsx`、`HeaderBar.tsx`、`AudioPlayer.tsx`、`MusicPlayer.tsx`、`PlayerInterface.tsx`、`Panel.tsx`、`CustomSelect.tsx`）。
-- [ ] [P2] 同步 `src/index.css:56-65` 的 `:root` 回退色与 `THEMES.INDUSTRIAL`；将 `miku.css:13` 的 `.animate-equalizer` 限定到 `html[data-theme="MIKU"]` 下；补齐 `AZURE`/`INDUSTRIAL` 面板标题按钮的 `:focus-visible` 对比色。
+- [x] [P2] 同步 `src/index.css:56-65` 的 `:root` 回退色与 `THEMES.INDUSTRIAL`；将 `miku.css:13` 的 `.animate-equalizer` 限定到 `html[data-theme="MIKU"]` 下；补齐 `AZURE`/`INDUSTRIAL` 面板标题按钮的 `:focus-visible` 对比色。
 
 ### 4.2 动效规范与减弱动态偏好
 
-- [ ] [P1] 在 `src/index.css`、`neon.css`、`matrix.css`、`miku.css`、指针跟随层与 `scrollIntoView` 中补齐 `prefers-reduced-motion: reduce`（保留温和淡入淡出，停止无限循环与位移动画）。
-- [ ] [P1] 替换 9 个文件中 17 处 `transition: all` / `transition-all` 为显式属性列表，并将 `.text-hover-fill::before` 的 `width` 动画改为 `clip-path: inset()`（`src/index.css:400-410`）。
-- [ ] [P2] 手写 `:hover` 位移包进 `@media (hover: hover) and (pointer: fine)` 防触屏粘滞；`abyssal.css`/`azure.css` 覆写按钮 `transition` 时保留 `scale` 过渡；`viewTransition.ts` 在 `transition.ready` 阶段恢复过渡；`placeAnchoredPopover` 矮视口选择空间更大一侧并写入 `transform-origin`（`src/utils/placeAnchoredPopover.ts:36, 70-98`、`src/utils/viewTransition.ts:16-51`）。
-- [ ] [P3] 沉淀统一动效 token，为在线歌单 popover、`CustomSelect` 下拉、`SnackbarItem` 可中断进出、本地歌单弹窗补强微动效，并移除静止/暂停态多余的 `animate-pulse`。
+- [x] [P1] 在 `src/index.css`、`neon.css`、`matrix.css`、`miku.css`、指针跟随层与 `scrollIntoView` 中补齐 `prefers-reduced-motion: reduce`（保留温和淡入淡出，停止无限循环与位移动画）。
+- [x] [P1] 替换 9 个文件中 17 处 `transition: all` / `transition-all` 为显式属性列表，并将 `.text-hover-fill::before` 的 `width` 动画改为 `clip-path: inset()`（`src/index.css:400-410`）。
+- [x] [P2] 手写 `:hover` 位移包进 `@media (hover: hover) and (pointer: fine)` 防触屏粘滞；`abyssal.css`/`azure.css` 覆写按钮 `transition` 时保留 `scale` 过渡；`viewTransition.ts` 在 `transition.ready` 阶段恢复过渡；`placeAnchoredPopover` 矮视口选择空间更大一侧并写入 `transform-origin`（`src/utils/placeAnchoredPopover.ts:36, 70-98`、`src/utils/viewTransition.ts:16-51`）。
+- [x] [P3] 沉淀统一动效 token，为在线歌单 popover、`CustomSelect` 下拉、`SnackbarItem` 可中断进出、本地歌单弹窗补强微动效，并移除静止/暂停态多余的 `animate-pulse`。
 
 ### 4.3 无障碍（A11y）、触控响应式与 i18n
 
-- [ ] [P1] 静音控件由 `<i role="button">` 改为原生 `<button type="button">`；为 `Checkbox` 补齐 `focus-within`/`has-[:focus-visible]` 轮廓，为桌面端任务/曲目删除按钮补 `md:focus-visible:opacity-100`；为背景装饰层加 `aria-hidden="true"` 且 Miku 装饰图设 `alt=""`（`src/components/PlayerInterface.tsx:457-474`、`src/components/Checkbox.tsx:17-30`、`src/components/TaskManager.tsx:161`、`src/components/AudioPlayer.tsx:340`、`src/components/TerminalUI.tsx:43`、`src/components/themes/miku/MikuDecorations.tsx:14-35`）。
-- [ ] [P1] 根字号改为百分比缩放（尊重浏览器字体偏好），移动端 `<Input>` 不小于 `16px` 防 iOS 自动放大；补齐小于 `24×24px` 的触控热区；为 `HeaderBar`、`<main>`、`SnackbarProvider` 补 `env(safe-area-inset-*)`，本地歌单弹窗改为 `max-h-[80dvh]`（`src/index.css:53-95`、`src/components/HeaderBar.tsx:59`、`src/components/snackbar/SnackbarProvider.tsx:144`、`src/components/AudioPlayer.tsx:229`）。
-- [ ] [P2] 补齐交互与语义细节：`CustomSelect` 外部关闭监听改 `pointerdown`；修正 `h1` 跳 `h3` 层级并加 `<nav>`/`aria-current`；修正「清除已完成」的 `aria-label` 与可见文案一致；弹窗打开时 `#root` 设 `inert`；`SnackbarProvider` 预挂持久 `aria-live` 容器；装饰图标补 `aria-hidden="true"`、`Input` 步进按钮防落焦进 `aria-hidden`；对齐 `useIsMobile` 与 768px 断点。
-- [ ] [P2] 补齐 i18n 缺口：本地化硬编码的 `ONLINE`/`OFFLINE`、`Unknown Track`/`Unknown Artist`；`HeaderClock` 日期使用当前应用语言；英文短/长休文案补 `(MIN)` 消除误读；`detectBrowserLanguage` 遇到显式 `en` 时直接返回英文（`src/components/HeaderBar.tsx:44-46, 105`、`src/utils/musicApiAdapters.ts:95-97`、`src/utils/i18n.ts:11-12`、`src/utils/languageLocale.ts:40-44`）。
+- [x] [P1] 静音控件由 `<i role="button">` 改为原生 `<button type="button">`；为 `Checkbox` 补齐 `focus-within`/`has-[:focus-visible]` 轮廓，为桌面端任务/曲目删除按钮补 `md:focus-visible:opacity-100`；为背景装饰层加 `aria-hidden="true"` 且 Miku 装饰图设 `alt=""`（`src/components/PlayerInterface.tsx:457-474`、`src/components/Checkbox.tsx:17-30`、`src/components/TaskManager.tsx:161`、`src/components/AudioPlayer.tsx:340`、`src/components/TerminalUI.tsx:43`、`src/components/themes/miku/MikuDecorations.tsx:14-35`）。
+- [x] [P1] 根字号改为百分比缩放（尊重浏览器字体偏好），移动端 `<Input>` 不小于 `16px` 防 iOS 自动放大；补齐小于 `24×24px` 的触控热区；为 `HeaderBar`、`<main>`、`SnackbarProvider` 补 `env(safe-area-inset-*)`，本地歌单弹窗改为 `max-h-[80dvh]`（`src/index.css:53-95`、`src/components/HeaderBar.tsx:59`、`src/components/snackbar/SnackbarProvider.tsx:144`、`src/components/AudioPlayer.tsx:229`）。
+- [x] [P2] 补齐交互与语义细节：`CustomSelect` 外部关闭监听改 `pointerdown`；修正 `h1` 跳 `h3` 层级并加 `<nav>`/`aria-current`；修正「清除已完成」的 `aria-label` 与可见文案一致；弹窗打开时 `#root` 设 `inert`；`SnackbarProvider` 预挂持久 `aria-live` 容器；装饰图标补 `aria-hidden="true"`、`Input` 步进按钮防落焦进 `aria-hidden`；对齐 `useIsMobile` 与 768px 断点。
+- [x] [P2] 补齐 i18n 缺口：本地化硬编码的 `ONLINE`/`OFFLINE`、`Unknown Track`/`Unknown Artist`；`HeaderClock` 日期使用当前应用语言；英文短/长休文案补 `(MIN)` 消除误读；`detectBrowserLanguage` 遇到显式 `en` 时直接返回英文（`src/components/HeaderBar.tsx:44-46, 105`、`src/utils/musicApiAdapters.ts:95-97`、`src/utils/i18n.ts:11-12`、`src/utils/languageLocale.ts:40-44`）。
 
 ### 4.4 HTTP 安全响应头
 
-- [ ] [P1] 在 `vercel.json` 增加全局安全响应头：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Permissions-Policy`、`Strict-Transport-Security` 以及适配构建期引导脚本的 `Content-Security-Policy`（`vercel.json:1-15`）。
+- [x] [P1] 在 `vercel.json` 增加全局安全响应头：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Permissions-Policy`、`Strict-Transport-Security` 以及适配构建期引导脚本的 `Content-Security-Policy`（`vercel.json:1-15`）。
 
 ---
 

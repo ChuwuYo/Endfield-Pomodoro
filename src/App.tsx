@@ -313,11 +313,12 @@ const App: React.FC = () => {
                     onViewChange={handleViewChange}
                     isOnline={isOnline}
                     version={pkg.version}
+                    language={settings.language}
                     t={t}
                 />
 
                 <main
-                    className="flex-1 pt-24 md:pt-28 px-4 md:px-12 overflow-y-auto overflow-x-hidden relative z-10 flex flex-col custom-scrollbar"
+                    className="flex-1 pt-[calc(6rem+env(safe-area-inset-top))] md:pt-[calc(7rem+env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-12 overflow-y-auto overflow-x-hidden relative z-10 flex flex-col custom-scrollbar"
                     style={{
                         scrollbarGutter: "stable",
                         paddingBottom: `calc(var(--footer-h, 0px) + ${settings.theme === ThemePreset.MIKU ? 120 : 60}px * var(--ui-scale, 1))`,

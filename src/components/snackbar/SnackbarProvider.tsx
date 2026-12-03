@@ -141,8 +141,10 @@ export function SnackbarProvider({
             {children}
             {createPortal(
                 <div
-                    className="fixed bottom-4 right-4 z-[10000] flex flex-col gap-2 max-w-xs pointer-events-none"
+                    className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[10000] flex flex-col gap-2 max-w-xs pointer-events-none"
                     data-snackbar-viewport
+                    aria-live="polite"
+                    aria-relevant="additions text"
                 >
                     {items.map((item) => (
                         <div key={item.id} className="pointer-events-auto">
