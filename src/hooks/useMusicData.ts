@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { musicSourceKey } from "../config/musicConfig";
 import { API_FETCH_DELAY_MS } from "../constants";
 import { MusicDataError } from "../types";
-import { fetchWithTimeout, TimeoutError } from "../utils/fetchWithTimeout";
+import {
+    fetchJsonWithTimeout,
+    HttpError,
+    TimeoutError,
+} from "../utils/fetchWithTimeout";
 import { EmptyPlaylistError, getAdapters } from "../utils/musicApiAdapters";
 import { useRetryOnReconnect } from "./useRetryOnReconnect";
 
@@ -59,6 +63,7 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
 
     useEffect(() => {
         if (!server || !type || !id) {
+            abortControllerRef.current?.abort();
             return;
         }
 
@@ -82,7 +87,7 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
 
                 try {
                     const url = adapter.buildUrl({ server, type, id });
-                    const response = await fetchWithTimeout(
+                    const data = await fetchJsonWithTimeout(
                         url,
                         withoutSignal(adapter.fetchOptions),
                         {
@@ -90,11 +95,6 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
                             timeoutMs: adapter.timeoutMs,
                         },
                     );
-
-                    if (!response.ok)
-                        throw new Error(`HTTP ${response.status}`);
-
-                    const data = await response.json();
                     if (controller.signal.aborted) return;
 
                     const tracks = adapter.parseResponse(data);
@@ -165,7 +165,7 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
 
                 try {
                     const url = adapter.buildTrackUrl({ server, id: trackId });
-                    const response = await fetchWithTimeout(
+                    const data = await fetchJsonWithTimeout(
                         url,
                         withoutSignal(adapter.fetchOptions),
                         {
@@ -173,10 +173,6 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
                             timeoutMs: adapter.timeoutMs,
                         },
                     );
-
-                    if (!response.ok) continue;
-
-                    const data = await response.json();
                     const tracks = adapter.parseResponse(data);
                     if (tracks.length > 0 && tracks[0].url) {
                         return tracks[0].url;
@@ -184,12 +180,11 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
                 } catch (err) {
                     if (signal?.aborted) return null;
                     if (
-                        err instanceof DOMException &&
-                        err.name === "AbortError"
+                        err instanceof HttpError ||
+                        err instanceof TimeoutError ||
+                        (err instanceof DOMException &&
+                            err.name === "AbortError")
                     ) {
-                        continue;
-                    }
-                    if (err instanceof TimeoutError) {
                         continue;
                     }
                     console.warn("Track fallback fetch failed:", err);
@@ -201,9 +196,9 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
     );
 
     return {
-        audioList,
+        audioList: hasSource ? audioList : [],
         loading: hasSource ? loading : false,
-        error,
+        error: hasSource ? error : null,
         retryWithNextAdapter,
         activeAdapterIndex,
         fetchTrackUrl,

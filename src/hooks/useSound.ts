@@ -41,21 +41,25 @@ const disconnectNodes = (...nodes: AudioNode[]) => {
 };
 
 const resumeAudioContext = async (ctx: AudioContext): Promise<boolean> => {
-    if (ctx.state !== "suspended") return true;
+    if (ctx.state === "running") return true;
+    let timeoutId: number | undefined;
     try {
         await Promise.race([
             ctx.resume(),
             new Promise<never>((_, reject) => {
-                window.setTimeout(
+                timeoutId = window.setTimeout(
                     () => reject(new Error("AudioContext resume timeout")),
                     AUDIO_CONTEXT_RESUME_TIMEOUT_MS,
                 );
             }),
         ]);
-        // resume() resolve 即表示已恢复；勿再读 ctx.state（控制流仍收窄为 suspended）
         return true;
     } catch {
         return false;
+    } finally {
+        if (timeoutId !== undefined) {
+            clearTimeout(timeoutId);
+        }
     }
 };
 
@@ -82,6 +86,7 @@ const playBeep = async (vol: number = 0.5, type: BeepType = "tick") => {
         };
 
         const now = ctx.currentTime;
+        const endGain = Math.min(0.01, vol * 0.05);
 
         if (type === "start") {
             osc.frequency.setValueAtTime(600, now);
@@ -91,7 +96,7 @@ const playBeep = async (vol: number = 0.5, type: BeepType = "tick") => {
             );
             gain.gain.setValueAtTime(vol, now);
             gain.gain.exponentialRampToValueAtTime(
-                0.01,
+                endGain,
                 now + SOUND_START_DURATION,
             );
             osc.start(now);
@@ -104,7 +109,7 @@ const playBeep = async (vol: number = 0.5, type: BeepType = "tick") => {
             );
             gain.gain.setValueAtTime(vol, now);
             gain.gain.exponentialRampToValueAtTime(
-                0.01,
+                endGain,
                 now + SOUND_END_DURATION,
             );
             osc.start(now);
@@ -113,7 +118,7 @@ const playBeep = async (vol: number = 0.5, type: BeepType = "tick") => {
             osc.frequency.setValueAtTime(1000, now);
             gain.gain.setValueAtTime(vol * 0.2, now);
             gain.gain.exponentialRampToValueAtTime(
-                0.001,
+                Math.min(0.001, vol * 0.01),
                 now + SOUND_TICK_DURATION,
             );
             osc.start(now);

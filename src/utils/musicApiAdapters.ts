@@ -50,26 +50,65 @@ const trackIdFromUrl = (url: unknown): string => {
     }
 };
 
+const isPrivateOrLocalHost = (host: string): boolean => {
+    const normalized = host.toLowerCase();
+    if (
+        normalized === "localhost" ||
+        normalized.endsWith(".localhost") ||
+        normalized.startsWith("[") ||
+        normalized.includes(":")
+    ) {
+        return true;
+    }
+    const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(
+        normalized,
+    );
+    if (!ipv4) return false;
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    return (
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        a >= 224
+    );
+};
+
 /**
- * 将单个 http 地址改写为 https；IP 地址、localhost 与非地址文本（如内联歌词）保持原样。
+ * 仅允许公网 HTTPS（http 自动升级为 https），拒绝 localhost、内网 IP 与非 HTTP(S) 协议。
+ * 非 URL 文本（如内联 LRC 歌词）保持原样。
  */
 export const upgradeToHttps = (url: string): string => {
-    if (!/^http:\/\/\S+$/i.test(url)) return url;
+    const trimmed = url.trim();
+    if (!trimmed) return "";
+    if (/[\r\n]/.test(trimmed) || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+        return url;
+    }
     try {
-        const parsed = new URL(url);
-        const host = parsed.hostname;
-        if (
-            host === "localhost" ||
-            host.startsWith("[") ||
-            /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
-        ) {
-            return url;
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return "";
+        }
+        if (isPrivateOrLocalHost(parsed.hostname)) {
+            return "";
         }
         parsed.protocol = "https:";
         return parsed.toString();
     } catch {
-        return url;
+        return "";
     }
+};
+
+const sanitizeRemoteMediaUrl = (url: string): string => {
+    const trimmed = url.trim();
+    if (!trimmed || !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+        return "";
+    }
+    return upgradeToHttps(trimmed);
 };
 
 const asText = (value: unknown): string =>
@@ -84,23 +123,38 @@ const parseMetingResponse = (data: unknown): MusicTrack[] => {
     if (!Array.isArray(data) || data.length === 0) {
         throw new EmptyPlaylistError();
     }
-    return data.map((raw: unknown) => {
-        const item: Record<string, unknown> =
-            raw !== null && typeof raw === "object"
-                ? (raw as Record<string, unknown>)
-                : {};
-        const url = asText(item.url);
-        return {
-            id: asId(item.id) || asId(item.song_id) || trackIdFromUrl(url),
-            name: asText(item.name) || asText(item.title) || "Unknown Track",
-            artist:
-                asText(item.artist) || asText(item.author) || "Unknown Artist",
-            url: upgradeToHttps(url),
-            cover: upgradeToHttps(asText(item.pic) || asText(item.cover)),
-            lrc: upgradeToHttps(asText(item.lrc)),
-            theme: typeof item.theme === "string" ? item.theme : undefined,
-        };
-    });
+    const tracks = data
+        .map((raw: unknown) => {
+            const item: Record<string, unknown> =
+                raw !== null && typeof raw === "object"
+                    ? (raw as Record<string, unknown>)
+                    : {};
+            const rawUrl = asText(item.url);
+            const sanitizedUrl = sanitizeRemoteMediaUrl(rawUrl);
+            return {
+                id:
+                    asId(item.id) ||
+                    asId(item.song_id) ||
+                    trackIdFromUrl(rawUrl),
+                name:
+                    asText(item.name) || asText(item.title) || "Unknown Track",
+                artist:
+                    asText(item.artist) ||
+                    asText(item.author) ||
+                    "Unknown Artist",
+                url: sanitizedUrl,
+                cover: sanitizeRemoteMediaUrl(
+                    asText(item.pic) || asText(item.cover),
+                ),
+                lrc: upgradeToHttps(asText(item.lrc)),
+                theme: typeof item.theme === "string" ? item.theme : undefined,
+            };
+        })
+        .filter((track) => Boolean(track.url || track.id));
+    if (tracks.length === 0) {
+        throw new EmptyPlaylistError();
+    }
+    return tracks;
 };
 
 const createMetingAdapter = (

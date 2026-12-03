@@ -7,6 +7,16 @@ export class TimeoutError extends Error {
     }
 }
 
+export class HttpError extends Error {
+    readonly status: number;
+
+    constructor(status: number) {
+        super(`HTTP ${status}`);
+        this.name = "HttpError";
+        this.status = status;
+    }
+}
+
 type FetchWithTimeoutOptions = {
     timeoutMs?: number;
     externalSignal?: AbortSignal;
@@ -44,6 +54,91 @@ export const fetchWithTimeout = async (
             ...init,
             signal: requestController.signal,
         });
+    } catch (err) {
+        if (timedOut) {
+            throw new TimeoutError();
+        }
+        throw err;
+    } finally {
+        clearTimeout(timeoutId);
+        external?.removeEventListener("abort", onAbort);
+    }
+};
+
+const raceAbort = <T>(
+    promise: Promise<T>,
+    signal: AbortSignal,
+    isTimedOut: () => boolean,
+): Promise<T> => {
+    if (signal.aborted) {
+        return Promise.reject(
+            isTimedOut()
+                ? new TimeoutError()
+                : new DOMException("The operation was aborted.", "AbortError"),
+        );
+    }
+    return new Promise<T>((resolve, reject) => {
+        const onAbort = () => {
+            reject(
+                isTimedOut()
+                    ? new TimeoutError()
+                    : new DOMException(
+                          "The operation was aborted.",
+                          "AbortError",
+                      ),
+            );
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+        promise.then(
+            (value) => {
+                signal.removeEventListener("abort", onAbort);
+                resolve(value);
+            },
+            (err) => {
+                signal.removeEventListener("abort", onAbort);
+                reject(err);
+            },
+        );
+    });
+};
+
+export const fetchJsonWithTimeout = async <T = unknown>(
+    url: string,
+    init: RequestInit = {},
+    options: FetchWithTimeoutOptions = {},
+): Promise<T> => {
+    const timeoutMs = options.timeoutMs ?? API_TIMEOUT_MS;
+    const requestController = new AbortController();
+    const onAbort = () => requestController.abort();
+    const external = options.externalSignal;
+
+    if (external) {
+        if (external.aborted) {
+            requestController.abort();
+        } else {
+            external.addEventListener("abort", onAbort);
+        }
+    }
+
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+        timedOut = true;
+        requestController.abort();
+    }, timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...init,
+            signal: requestController.signal,
+        });
+        if (!response.ok) {
+            throw new HttpError(response.status);
+        }
+        return await raceAbort(
+            response.json() as Promise<T>,
+            requestController.signal,
+            () => timedOut,
+        );
     } catch (err) {
         if (timedOut) {
             throw new TimeoutError();

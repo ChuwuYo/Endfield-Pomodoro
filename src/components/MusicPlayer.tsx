@@ -33,6 +33,9 @@ interface MusicPlayerProps {
 const supportsPopoverApi = () =>
     typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
 
+const getTrackOverrideKey = (track: MusicTrack, index: number): string =>
+    track.url || (track.id ? `id:${track.id}` : `idx:${index}`);
+
 const MusicPlayer: React.FC<MusicPlayerProps> = ({
     config,
     language,
@@ -56,6 +59,13 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     const positionRafRef = useRef<number | null>(null);
     const errorCountRef = useRef(0);
     const trackFixAbortRef = useRef<AbortController | null>(null);
+    const wasPlayingRef = useRef(false);
+    const resumeAfterDowngradeFromRef = useRef<MusicTrack[] | null>(null);
+    const metingDataRef = useRef(metingData);
+
+    useEffect(() => {
+        metingDataRef.current = metingData;
+    }, [metingData]);
 
     useEffect(() => {
         return () => {
@@ -70,12 +80,11 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     );
 
     const playlist = useMemo(() => {
-        return metingData.map((item: MusicTrack) => ({
+        return metingData.map((item: MusicTrack, index: number) => ({
             id: item.id,
             name: item.name,
             artist: item.artist,
-            // 以原始 url 作为覆盖键：它必然存在且唯一，不依赖上游是否返回 id
-            url: urlOverrides[item.url] || item.url,
+            url: urlOverrides[getTrackOverrideKey(item, index)] || item.url,
             cover: item.cover,
             lrc: item.lrc,
         }));
@@ -93,6 +102,9 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
             console.warn(
                 "[MusicPlayer] Playlist playback failed consistently, switching to next API adapter for entire playlist...",
             );
+            if (wasPlayingRef.current) {
+                resumeAfterDowngradeFromRef.current = metingDataRef.current;
+            }
             setUrlOverrides({});
             retryWithNextAdapter();
             errorCountRef.current = 0;
@@ -102,53 +114,85 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     }, [retryWithNextAdapter]);
 
     const handleTrackFix = useCallback(
-        async (index: number): Promise<string | null> => {
+        async (
+            index: number,
+            _currentUrl?: string,
+            externalSignal?: AbortSignal,
+        ): Promise<string | null> => {
+            if (externalSignal?.aborted) return null;
             if (trackFixAbortRef.current) {
                 trackFixAbortRef.current.abort();
             }
             const controller = new AbortController();
             trackFixAbortRef.current = controller;
+            const onExternalAbort = () => controller.abort();
+            externalSignal?.addEventListener("abort", onExternalAbort, {
+                once: true,
+            });
 
-            const track = metingData[index];
-            if (!track) return null;
+            try {
+                const track = metingData[index];
+                if (!track) return null;
 
-            if (!track.id || !track.url) {
+                if (!track.id) {
+                    return registerTrackFixFailure();
+                }
+
+                const newUrl = await fetchTrackUrl(track.id, controller.signal);
+
+                if (controller.signal.aborted) return null;
+
+                if (newUrl) {
+                    errorCountRef.current = 0;
+                    const key = getTrackOverrideKey(track, index);
+                    setUrlOverrides((prev) => ({
+                        ...prev,
+                        [key]: newUrl,
+                    }));
+                    return newUrl;
+                }
+
+                console.warn(
+                    `[MusicPlayer] Track fallback failed for: ${track.name}`,
+                );
+
                 return registerTrackFixFailure();
+            } finally {
+                externalSignal?.removeEventListener("abort", onExternalAbort);
             }
-
-            const newUrl = await fetchTrackUrl(track.id, controller.signal);
-
-            if (controller.signal.aborted) return null;
-
-            if (newUrl) {
-                errorCountRef.current = 0;
-                setUrlOverrides((prev) => ({
-                    ...prev,
-                    [track.url]: newUrl,
-                }));
-                return newUrl;
-            }
-
-            console.warn(
-                `[MusicPlayer] Track fallback failed for: ${track.name}`,
-            );
-
-            return registerTrackFixFailure();
         },
         [metingData, fetchTrackUrl, registerTrackFixFailure],
     );
 
     const player = useOnlinePlayer(
         playlist,
-        false,
         enabled && !dataLoading,
         handleTrackFix,
         handleTrackPlayable,
     );
 
     useEffect(() => {
+        wasPlayingRef.current = player.isPlaying;
         onPlayingChange?.(player.isPlaying);
     }, [player.isPlaying, onPlayingChange]);
+
+    const playOnline = player.play;
+    useEffect(() => {
+        if (dataError) {
+            resumeAfterDowngradeFromRef.current = null;
+            return;
+        }
+        if (
+            enabled &&
+            !dataLoading &&
+            metingData.length > 0 &&
+            resumeAfterDowngradeFromRef.current !== null &&
+            metingData !== resumeAfterDowngradeFromRef.current
+        ) {
+            resumeAfterDowngradeFromRef.current = null;
+            playOnline();
+        }
+    }, [enabled, dataLoading, dataError, metingData, playOnline]);
 
     const mediaSessionSong = player.currentSong;
     useMediaSession({
@@ -468,7 +512,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 language={language}
                 isLoading={player.isLoading}
                 onPlayPause={player.togglePlay}
-                onNext={() => player.handleNext()}
+                onNext={player.handleNext}
                 onPrev={player.handlePrev}
                 onSeek={player.seek}
                 onVolumeChange={player.setVolume}

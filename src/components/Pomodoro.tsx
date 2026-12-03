@@ -6,6 +6,7 @@ import {
     STORAGE_KEYS,
     TIMER_CHECK_INTERVAL_MS,
 } from "../constants";
+import { useSound } from "../hooks/useSound";
 import type { Settings } from "../types";
 import { TimerMode } from "../types";
 import { useTranslation } from "../utils/i18n";
@@ -15,7 +16,6 @@ import {
     type RestoredTimer,
     resolveTimerEndAt,
 } from "../utils/pomodoroState";
-import { useSound } from "./SoundManager";
 import { Button, Panel } from "./ui";
 
 interface PomodoroProps {

@@ -17,37 +17,37 @@
 
 ### 1.1 纯逻辑播放核心 `audioEngine`（消灭约 1,277 行双份重复代码与引擎层竞态）
 
-- [ ] [P1] 抽离共享 `audioEngine` 接管单一 `<audio>` 生命周期，用显式状态（`idle | loading | playing | paused | recovering | awaiting_network | error`）将用户意图（`playIntent`）与元素事实态分离，引入单调递增 `requestId` 并发令牌，并统一托管共享的 `volume` 与 `playMode`（`src/components/AudioPlayer.tsx:38, 173`、`src/hooks/useOnlinePlayer.ts`、`src/hooks/useLocalPlayer.ts`）—— 根治在线与本地切换时音量跳变和模式不同步。
-- [ ] [P1] 容错恢复期间豁免 `NotSupportedError`，不再误清空 `playIntent`（`src/hooks/useOnlinePlayer.ts:456-480`）—— 修复坏链触发 404 时打断 `onTrackFix` 续播与自动跳歌的问题。
-- [ ] [P1] 处理单曲歌单在 `RANDOM`（默认）与 `SEQUENCE` 模式下的播完收尾（`src/hooks/useOnlinePlayer.ts:159-173`、`src/hooks/useLocalPlayer.ts:101-108`）—— `nextIndex === currentIndex` 时显式归零重播或切回暂停，避免永久卡死在 `isPlaying = true`。
-- [ ] [P1] 切歌、清空歌单与 `LOOP` 重播时统一归零 `currentTime`、`duration` 与 `lastTimeRef`，并在列表为空时清理 `audio.src`（`src/hooks/useOnlinePlayer.ts:250-256, 634-643`、`src/hooks/useLocalPlayer.ts:453-461, 523-531`）—— 防止 `onTrackFix` 用上一首进度续播或清空后进度条溢出。
-- [ ] [P2] 用 `loadedUrlRef` 记录已加载原始 URL，并将 `isPlaying` 移出切歌加载 effect 依赖（`src/hooks/useOnlinePlayer.ts:445, 499`）—— 修复浏览器 URL 归一化导致暂停/恢复重头加载。
-- [ ] [P2] 合并冲突的双播放同步 `useEffect`，加载超时（15s）与暂停态 `loadedmetadata` 同步清除 `isLoading`，并补齐 `currentIndex` 依赖（`src/hooks/useOnlinePlayer.ts:195-206, 501-544`、`src/hooks/useLocalPlayer.ts:202-272`）—— 修复超时及 iOS Safari 暂停切歌卡死 `CONNECTING`。
-- [ ] [P2] 区分 `ended` 与 `error` 引发的切歌，确保 `LOOP` 模式遇到坏链能跳过或熔断停止（`src/hooks/useOnlinePlayer.ts:161-167, 293-319`）。
-- [ ] [P2] 统一封装安全 `play()`（全量 `.catch()` 处理 `AbortError` / `NotAllowedError`）并对非有限 `duration`/`seekTime` 做保护（`src/hooks/useOnlinePlayer.ts:165, 195, 639, 662-670`、`src/hooks/useLocalPlayer.ts:95, 132, 457, 473-482`）。
-- [ ] [P2] 同步计算初始随机索引、暂停空闲态禁止后台失败切歌风暴，且仅在 `enabled && isPlaying && playMode !== LOOP` 时预加载下一首（`src/hooks/useOnlinePlayer.ts:127-140, 386-419`）。
+- [x] [P1] 抽离共享 `audioEngine` 接管单一 `<audio>` 生命周期，用显式状态（`idle | loading | playing | paused | recovering | awaiting_network | error`）将用户意图（`playIntent`）与元素事实态分离，引入单调递增 `requestId` 并发令牌，并统一托管共享的 `volume` 与 `playMode`（`src/components/AudioPlayer.tsx:38, 173`、`src/hooks/useOnlinePlayer.ts`、`src/hooks/useLocalPlayer.ts`）—— 根治在线与本地切换时音量跳变和模式不同步。
+- [x] [P1] 容错恢复期间豁免 `NotSupportedError`，不再误清空 `playIntent`（`src/hooks/useOnlinePlayer.ts:456-480`）—— 修复坏链触发 404 时打断 `onTrackFix` 续播与自动跳歌的问题。
+- [x] [P1] 处理单曲歌单在 `RANDOM`（默认）与 `SEQUENCE` 模式下的播完收尾（`src/hooks/useOnlinePlayer.ts:159-173`、`src/hooks/useLocalPlayer.ts:101-108`）—— `nextIndex === currentIndex` 时显式归零重播或切回暂停，避免永久卡死在 `isPlaying = true`。
+- [x] [P1] 切歌、清空歌单与 `LOOP` 重播时统一归零 `currentTime`、`duration` 与 `lastTimeRef`，并在列表为空时清理 `audio.src`（`src/hooks/useOnlinePlayer.ts:250-256, 634-643`、`src/hooks/useLocalPlayer.ts:453-461, 523-531`）—— 防止 `onTrackFix` 用上一首进度续播或清空后进度条溢出。
+- [x] [P2] 用 `loadedUrlRef` 记录已加载原始 URL，并将 `isPlaying` 移出切歌加载 effect 依赖（`src/hooks/useOnlinePlayer.ts:445, 499`）—— 修复浏览器 URL 归一化导致暂停/恢复重头加载。
+- [x] [P2] 合并冲突的双播放同步 `useEffect`，加载超时（15s）与暂停态 `loadedmetadata` 同步清除 `isLoading`，并补齐 `currentIndex` 依赖（`src/hooks/useOnlinePlayer.ts:195-206, 501-544`、`src/hooks/useLocalPlayer.ts:202-272`）—— 修复超时及 iOS Safari 暂停切歌卡死 `CONNECTING`。
+- [x] [P2] 区分 `ended` 与 `error` 引发的切歌，确保 `LOOP` 模式遇到坏链能跳过或熔断停止（`src/hooks/useOnlinePlayer.ts:161-167, 293-319`）。
+- [x] [P2] 统一封装安全 `play()`（全量 `.catch()` 处理 `AbortError` / `NotAllowedError`）并对非有限 `duration`/`seekTime` 做保护（`src/hooks/useOnlinePlayer.ts:165, 195, 639, 662-670`、`src/hooks/useLocalPlayer.ts:95, 132, 457, 473-482`）。
+- [x] [P2] 同步计算初始随机索引、暂停空闲态禁止后台失败切歌风暴，且仅在 `enabled && isPlaying && playMode !== LOOP` 时预加载下一首（`src/hooks/useOnlinePlayer.ts:127-140, 386-419`）。
 
 ### 1.2 薄在线数据源适配器（`online`）与网络加固
 
-- [ ] [P1] 切歌或暂停时立即 `abort()` 在途 `onTrackFix` 请求，回调返回先校验 `requestId` 并读取最新 `isPlayingRef.current`（`src/hooks/useOnlinePlayer.ts:224-278`、`src/components/MusicPlayer.tsx:104-139`）—— 防止过期异步回调劫持当前曲目或把正常曲目切走。
-- [ ] [P1] 处理空 `url` 曲目（VIP / 无版权）：先暂停并清理上一首音源，再触发 `onTrackFix` 或过滤无 `url` 且无 `id` 的条目（`src/utils/musicApiAdapters.ts:87-103`、`src/hooks/useOnlinePlayer.ts:442-443`）—— 消除音画错位。
-- [ ] [P1] 封装 `fetchJsonWithTimeout` 保持超时与 `AbortSignal` 直至 `response.json()` 完成（`src/utils/fetchWithTimeout.ts:42-55`、`src/hooks/useMusicData.ts:85-98, 168-180`）—— 防止响应头返回后响应体卡死导致线路切换失效。
-- [ ] [P1] 严格校验 Meting 返回的音频/封面 URL：仅允许 `https:` 并拒绝 `localhost` 与 IPv4/IPv6 内网地址（`src/utils/musicApiAdapters.ts:56-73`）。
-- [ ] [P2] 切歌或 `canplay` 时清空 `awaitingNetworkUrl`；歌单或线路切换时重置 `trackRetryRef`，且在降级切线路期间保留播放意图以便自动续播（`src/hooks/useOnlinePlayer.ts:197-206, 232-242, 289, 379-384, 601-629`、`src/components/MusicPlayer.tsx:144`）。
-- [ ] [P3] 消费或清理 `useOnlinePlayer` 未接入 UI 的 `error` 状态与无用 `autoPlay` 参数；`useMusicData` 空 `id` 时清空旧列表；补齐 `asyncPool.ts:18` 拒绝态兜底（`src/hooks/useOnlinePlayer.ts:27, 83, 698`、`src/hooks/useMusicData.ts:60-63`、`src/utils/asyncPool.ts:18`）。
+- [x] [P1] 切歌或暂停时立即 `abort()` 在途 `onTrackFix` 请求，回调返回先校验 `requestId` 并读取最新 `isPlayingRef.current`（`src/hooks/useOnlinePlayer.ts:224-278`、`src/components/MusicPlayer.tsx:104-139`）—— 防止过期异步回调劫持当前曲目或把正常曲目切走。
+- [x] [P1] 处理空 `url` 曲目（VIP / 无版权）：先暂停并清理上一首音源，再触发 `onTrackFix` 或过滤无 `url` 且无 `id` 的条目（`src/utils/musicApiAdapters.ts:87-103`、`src/hooks/useOnlinePlayer.ts:442-443`）—— 消除音画错位。
+- [x] [P1] 封装 `fetchJsonWithTimeout` 保持超时与 `AbortSignal` 直至 `response.json()` 完成（`src/utils/fetchWithTimeout.ts:42-55`、`src/hooks/useMusicData.ts:85-98, 168-180`）—— 防止响应头返回后响应体卡死导致线路切换失效。
+- [x] [P1] 严格校验 Meting 返回的音频/封面 URL：仅允许 `https:` 并拒绝 `localhost` 与 IPv4/IPv6 内网地址（`src/utils/musicApiAdapters.ts:56-73`）。
+- [x] [P2] 切歌或 `canplay` 时清空 `awaitingNetworkUrl`；歌单或线路切换时重置 `trackRetryRef`，且在降级切线路期间保留播放意图以便自动续播（`src/hooks/useOnlinePlayer.ts:197-206, 232-242, 289, 379-384, 601-629`、`src/components/MusicPlayer.tsx:144`）。
+- [x] [P3] 消费或清理 `useOnlinePlayer` 未接入 UI 的 `error` 状态与无用 `autoPlay` 参数；`useMusicData` 空 `id` 时清空旧列表；补齐 `asyncPool.ts:18` 拒绝态兜底（`src/hooks/useOnlinePlayer.ts:27, 83, 698`、`src/hooks/useMusicData.ts:60-63`、`src/utils/asyncPool.ts:18`）。
 
 ### 1.3 薄本地数据源适配器（`local`）与本地歌单交互
 
-- [ ] [P1] 修复 `removeTrack` 与异步元数据解析竞态：使用函数式状态更新、唯一实例 ID（而非文件指纹）、`mountedRef` 卸载守卫，并在替换或淘汰音轨时回收旧封面 `blob:` URL（`src/hooks/useLocalPlayer.ts:281-398, 492-541`）。
-- [ ] [P1] 本地封面改为仅对当前播放曲目按需提取，并对 `picture.format` 做图片 MIME 白名单校验（`image/jpeg`、`image/png`、`image/webp`、`image/gif`、`image/avif`），同时补齐本地 `onError` 错误提示或跳歌（`src/hooks/useLocalPlayer.ts:143-146, 345-351, 377-397`）。
-- [ ] [P1] `handleFileChange` 末尾重置 `e.target.value = ""`（`src/components/AudioPlayer.tsx:132-136`）—— 修复删除或清空后无法重新添加同一文件。
-- [ ] [P1] 切离本地模式（含网络恢复通知栏点击「切回在线」）时自动关闭本地弹窗，且 `useModalA11y` 传入 `showPlaylist && audioSource === "local"`（`src/components/AudioPlayer.tsx:98-115`）—— 防止页面滚动与键盘焦点被永久锁死。
+- [x] [P1] 修复 `removeTrack` 与异步元数据解析竞态：使用函数式状态更新、唯一实例 ID（而非文件指纹）、`mountedRef` 卸载守卫，并在替换或淘汰音轨时回收旧封面 `blob:` URL（`src/hooks/useLocalPlayer.ts:281-398, 492-541`）。
+- [x] [P1] 本地封面改为仅对当前播放曲目按需提取，并对 `picture.format` 做图片 MIME 白名单校验（`image/jpeg`、`image/png`、`image/webp`、`image/gif`、`image/avif`），同时补齐本地 `onError` 错误提示或跳歌（`src/hooks/useLocalPlayer.ts:143-146, 345-351, 377-397`）。
+- [x] [P1] `handleFileChange` 末尾重置 `e.target.value = ""`（`src/components/AudioPlayer.tsx:132-136`）—— 修复删除或清空后无法重新添加同一文件。
+- [x] [P1] 切离本地模式（含网络恢复通知栏点击「切回在线」）时自动关闭本地弹窗，且 `useModalA11y` 传入 `showPlaylist && audioSource === "local"`（`src/components/AudioPlayer.tsx:98-115`）—— 防止页面滚动与键盘焦点被永久锁死。
 
 ### 1.4 播放器控件、音效与媒体会话收尾
 
-- [ ] [P2] 改造 `PlayerInterface` 封面与滑条交互：封面从不安全拼接的 `backgroundImage: url(...)` 改为 `<img referrerPolicy="no-referrer">` 并在 `onError` 时清空残留封面；将拖拽完成回调移出 `setState` updater；`onPointerCancel` 改为取消拖拽并补 `onLostPointerCapture`；拖拽期间缓存 `rect`；进度条从 `width` 改为合成层 `transform: scaleX()`（`src/components/PlayerInterface.tsx:87-98, 121-159, 261, 301-351, 485-495`）。
-- [ ] [P2] 将无 JSX 的 `src/components/SoundManager.tsx` 迁至 `src/hooks/useSound.ts`，兼容 iOS Safari `"interrupted"` 状态（`state !== "running"` 即尝试 `resume()`），并修复 `0 < vol < 0.01` 时增益反向拉升（`src/components/SoundManager.tsx:43-60, 92-118`）。
-- [ ] [P3] `mediaSession.ts:132` 统一转为绝对 URL 后再做去重比较，修复兜底封面重复写入。
+- [x] [P2] 改造 `PlayerInterface` 封面与滑条交互：封面从不安全拼接的 `backgroundImage: url(...)` 改为 `<img referrerPolicy="no-referrer">` 并在 `onError` 时清空残留封面；将拖拽完成回调移出 `setState` updater；`onPointerCancel` 改为取消拖拽并补 `onLostPointerCapture`；拖拽期间缓存 `rect`；进度条从 `width` 改为合成层 `transform: scaleX()`（`src/components/PlayerInterface.tsx:87-98, 121-159, 261, 301-351, 485-495`）。
+- [x] [P2] 将无 JSX 的 `src/components/SoundManager.tsx` 迁至 `src/hooks/useSound.ts`，兼容 iOS Safari `"interrupted"` 状态（`state !== "running"` 即尝试 `resume()`），并修复 `0 < vol < 0.01` 时增益反向拉升（`src/components/SoundManager.tsx:43-60, 92-118`）。
+- [x] [P3] `mediaSession.ts:132` 统一转为绝对 URL 后再做去重比较，修复兜底封面重复写入。
 
 ---
 

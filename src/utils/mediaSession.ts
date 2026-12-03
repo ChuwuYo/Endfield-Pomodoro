@@ -109,6 +109,15 @@ export const buildMediaSessionArtwork = (cover?: string): MediaImage[] => {
     }));
 };
 
+const toAbsoluteUrl = (src: string): string => {
+    if (!src) return "";
+    try {
+        return new URL(src, window.location.href).href;
+    } catch {
+        return src;
+    }
+};
+
 export const setMediaSessionMetadata = (
     track: MediaSessionTrackInfo | null,
 ): void => {
@@ -129,7 +138,8 @@ export const setMediaSessionMetadata = (
             current.title === track.title &&
             current.artist === artist &&
             current.album === album &&
-            current.artwork[0]?.src === artwork[0]?.src
+            toAbsoluteUrl(current.artwork[0]?.src ?? "") ===
+                toAbsoluteUrl(artwork[0]?.src ?? "")
         ) {
             return;
         }

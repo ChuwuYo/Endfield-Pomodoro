@@ -35,7 +35,18 @@ const AudioPlayer: React.FC<{
         }
     });
 
-    const localPlayer = useLocalPlayer(audioSource === "local");
+    const handleLocalPlaybackError = useCallback(() => {
+        snackbar.show({
+            id: "local-playback-error",
+            messageKey: "LOCAL_PLAYBACK_ERROR",
+            tone: "warning",
+        });
+    }, [snackbar]);
+
+    const localPlayer = useLocalPlayer(
+        audioSource === "local",
+        handleLocalPlaybackError,
+    );
 
     const localTrack = localPlayer.currentTrack;
     useMediaSession({
@@ -79,6 +90,12 @@ const AudioPlayer: React.FC<{
         }
     }, [audioSource]);
 
+    const [showPlaylist, setShowPlaylist] = useState(false);
+    const isLocalPlaylistOpen = showPlaylist && audioSource === "local";
+    const playlistModalRef = useRef<HTMLDivElement>(null);
+    const closePlaylist = useCallback(() => setShowPlaylist(false), []);
+    useModalA11y(isLocalPlaylistOpen, closePlaylist, playlistModalRef);
+
     // 初始值为 true，使首次渲染即离线时按在线→离线处理
     const prevOnlineRef = useRef(true);
 
@@ -101,7 +118,10 @@ const AudioPlayer: React.FC<{
                 tone: "info",
                 action: {
                     textKey: "SWITCH_TO_ONLINE",
-                    onClick: () => setAudioSource("online"),
+                    onClick: () => {
+                        setShowPlaylist(false);
+                        setAudioSource("online");
+                    },
                 },
             });
         }
@@ -109,13 +129,8 @@ const AudioPlayer: React.FC<{
         prevOnlineRef.current = isOnline;
     }, [isOnline, audioSource, snackbar, isOnlinePlaying]);
 
-    const [showPlaylist, setShowPlaylist] = useState(false);
-    const playlistModalRef = useRef<HTMLDivElement>(null);
-    const closePlaylist = useCallback(() => setShowPlaylist(false), []);
-    useModalA11y(showPlaylist, closePlaylist, playlistModalRef);
-
     useEffect(() => {
-        if (showPlaylist && localPlayer.currentIndex >= 0) {
+        if (isLocalPlaylistOpen && localPlayer.currentIndex >= 0) {
             const rafId = requestAnimationFrame(() => {
                 const itemEl = itemRefs.current.get(localPlayer.currentIndex);
                 if (itemEl) {
@@ -127,12 +142,13 @@ const AudioPlayer: React.FC<{
             });
             return () => cancelAnimationFrame(rafId);
         }
-    }, [showPlaylist, localPlayer.currentIndex]);
+    }, [isLocalPlaylistOpen, localPlayer.currentIndex]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
             localPlayer.addFiles(Array.from(e.target.files));
         }
+        e.target.value = "";
     };
 
     return (
@@ -144,6 +160,7 @@ const AudioPlayer: React.FC<{
                     <button
                         onClick={() => {
                             if (!isOnline && audioSource === "local") return;
+                            setShowPlaylist(false);
                             setAudioSource((prev) =>
                                 prev === "local" ? "online" : "local",
                             );
@@ -212,7 +229,7 @@ const AudioPlayer: React.FC<{
                         onPlaylistToggle={() => setShowPlaylist(true)}
                     />
 
-                    {showPlaylist &&
+                    {isLocalPlaylistOpen &&
                         createPortal(
                             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
                                 <div

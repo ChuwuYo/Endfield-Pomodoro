@@ -62,13 +62,14 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     const t = useTranslation(language);
     const isDraggingRef = useRef(false);
     const isVolumeDraggingRef = useRef(false);
+    const progressRectRef = useRef<DOMRect | null>(null);
+    const volumeRectRef = useRef<DOMRect | null>(null);
+    const dragTimeRef = useRef<number | null>(null);
+    const dragVolumeRef = useRef<number | null>(null);
     const previousVolumeRef = useRef<number>(0.5);
     const [dragTime, setDragTime] = useState<number | null>(null);
     const [dragVolume, setDragVolume] = useState<number | null>(null);
-    const [displayCoverUrl, setDisplayCoverUrl] = useState<string | undefined>(
-        coverUrl,
-    );
-    const coverLoadIdRef = useRef(0);
+    const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
 
     const onSeekRef = useRef(onSeek);
     const onVolumeChangeRef = useRef(onVolumeChange);
@@ -83,19 +84,6 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     useEffect(() => {
         durationRef.current = duration;
     }, [duration]);
-
-    useEffect(() => {
-        if (!coverUrl || coverUrl === displayCoverUrl) return;
-
-        const loadId = ++coverLoadIdRef.current;
-        const img = new Image();
-        img.onload = () => {
-            if (coverLoadIdRef.current === loadId) {
-                setDisplayCoverUrl(coverUrl);
-            }
-        };
-        img.src = coverUrl;
-    }, [coverUrl, displayCoverUrl]);
 
     useEffect(() => {
         if (volume > 0) {
@@ -124,38 +112,64 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     ) => {
         const d = durationRef.current;
         if (!Number.isFinite(d) || d <= 0) return;
-        const rect = element.getBoundingClientRect();
+        const rect = progressRectRef.current ?? element.getBoundingClientRect();
         if (rect.width <= 0) return;
         const clickX = clamp(clientX - rect.left, 0, rect.width);
-        setDragTime((clickX / rect.width) * d);
+        const nextTime = (clickX / rect.width) * d;
+        dragTimeRef.current = nextTime;
+        setDragTime(nextTime);
     };
 
     const updateVolumeFromPointer = (
         clientX: number,
         element: HTMLDivElement,
     ) => {
-        const rect = element.getBoundingClientRect();
+        const rect = volumeRectRef.current ?? element.getBoundingClientRect();
         if (rect.width <= 0) return;
         const clickX = clamp(clientX - rect.left, 0, rect.width);
-        setDragVolume(clamp(clickX / rect.width, 0, 1));
+        const nextVolume = clamp(clickX / rect.width, 0, 1);
+        dragVolumeRef.current = nextVolume;
+        setDragVolume(nextVolume);
     };
 
     const finishProgressDrag = () => {
         if (!isDraggingRef.current) return;
         isDraggingRef.current = false;
-        setDragTime((prev) => {
-            if (prev !== null && Number.isFinite(prev)) onSeekRef.current(prev);
-            return null;
-        });
+        progressRectRef.current = null;
+        const committedTime = dragTimeRef.current;
+        dragTimeRef.current = null;
+        setDragTime(null);
+        if (committedTime !== null && Number.isFinite(committedTime)) {
+            onSeekRef.current(committedTime);
+        }
+    };
+
+    const cancelProgressDrag = () => {
+        if (!isDraggingRef.current) return;
+        isDraggingRef.current = false;
+        progressRectRef.current = null;
+        dragTimeRef.current = null;
+        setDragTime(null);
     };
 
     const finishVolumeDrag = () => {
         if (!isVolumeDraggingRef.current) return;
         isVolumeDraggingRef.current = false;
-        setDragVolume((prev) => {
-            if (prev !== null) onVolumeChangeRef.current(prev);
-            return null;
-        });
+        volumeRectRef.current = null;
+        const committedVolume = dragVolumeRef.current;
+        dragVolumeRef.current = null;
+        setDragVolume(null);
+        if (committedVolume !== null && Number.isFinite(committedVolume)) {
+            onVolumeChangeRef.current(committedVolume);
+        }
+    };
+
+    const cancelVolumeDrag = () => {
+        if (!isVolumeDraggingRef.current) return;
+        isVolumeDraggingRef.current = false;
+        volumeRectRef.current = null;
+        dragVolumeRef.current = null;
+        setDragVolume(null);
     };
 
     const handleProgressPointerDown = (
@@ -167,6 +181,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
         e.preventDefault();
         e.currentTarget.focus();
         isDraggingRef.current = true;
+        progressRectRef.current = e.currentTarget.getBoundingClientRect();
         e.currentTarget.setPointerCapture(e.pointerId);
         updateProgressFromPointer(e.clientX, e.currentTarget);
     };
@@ -184,6 +199,15 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
             e.currentTarget.releasePointerCapture(e.pointerId);
         }
         finishProgressDrag();
+    };
+
+    const handleProgressPointerCancel = (
+        e: React.PointerEvent<HTMLDivElement>,
+    ) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        cancelProgressDrag();
     };
 
     const handleProgressKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -216,6 +240,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
         e.preventDefault();
         e.currentTarget.focus();
         isVolumeDraggingRef.current = true;
+        volumeRectRef.current = e.currentTarget.getBoundingClientRect();
         e.currentTarget.setPointerCapture(e.pointerId);
         updateVolumeFromPointer(e.clientX, e.currentTarget);
     };
@@ -231,6 +256,15 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
             e.currentTarget.releasePointerCapture(e.pointerId);
         }
         finishVolumeDrag();
+    };
+
+    const handleVolumePointerCancel = (
+        e: React.PointerEvent<HTMLDivElement>,
+    ) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        cancelVolumeDrag();
     };
 
     const handleVolumeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -258,7 +292,8 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
 
     const displayTime = dragTime !== null ? dragTime : safeCurrentTime;
     const displayVolume = dragVolume !== null ? dragVolume : volume;
-    const renderedCoverUrl = coverUrl ? displayCoverUrl : undefined;
+    const renderedCoverUrl =
+        coverUrl && failedCoverUrl !== coverUrl ? coverUrl : undefined;
     const progressValueNow = Math.round(
         Number.isFinite(displayTime) ? displayTime : 0,
     );
@@ -299,15 +334,19 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
 
                 <div className="flex items-center gap-3">
                     {renderedCoverUrl && (
-                        <div
-                            className="w-12 h-12 rounded-full border border-theme-primary/30 bg-cover bg-center shrink-0 animate-spin-slow"
+                        <img
+                            src={renderedCoverUrl}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            decoding="async"
+                            onError={() => setFailedCoverUrl(renderedCoverUrl)}
+                            className="w-12 h-12 rounded-full border border-theme-primary/30 object-cover shrink-0 animate-spin-slow"
                             style={{
-                                backgroundImage: `url(${renderedCoverUrl})`,
                                 animationPlayState: isPlaying
                                     ? "running"
                                     : "paused",
                             }}
-                        ></div>
+                        />
                     )}
 
                     <div className="flex-1 flex items-center justify-center px-2">
@@ -334,15 +373,16 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                                 onPointerDown={handleProgressPointerDown}
                                 onPointerMove={handleProgressPointerMove}
                                 onPointerUp={handleProgressPointerUp}
-                                onPointerCancel={handleProgressPointerUp}
+                                onPointerCancel={handleProgressPointerCancel}
+                                onLostPointerCapture={cancelProgressDrag}
                                 onKeyDown={handleProgressKeyDown}
                             >
                                 {hasFiniteDuration &&
                                     displayTime / duration > 0.01 && (
                                         <div
-                                            className="h-full bg-theme-primary/80 relative pointer-events-none"
+                                            className="w-full h-full origin-left bg-theme-primary/80 relative pointer-events-none"
                                             style={{
-                                                width: `${(displayTime / duration) * 100}%`,
+                                                transform: `scaleX(${clamp(displayTime / duration, 0, 1)})`,
                                                 filter: "drop-shadow(0 0 4px rgba(var(--color-primary), 0.6))",
                                             }}
                                         >
@@ -485,7 +525,8 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         onPointerDown={handleVolumePointerDown}
                         onPointerMove={handleVolumePointerMove}
                         onPointerUp={handleVolumePointerUp}
-                        onPointerCancel={handleVolumePointerUp}
+                        onPointerCancel={handleVolumePointerCancel}
+                        onLostPointerCapture={cancelVolumeDrag}
                         onKeyDown={handleVolumeKeyDown}
                     >
                         <div className="w-full h-1 bg-theme-highlight/30 relative rounded-full pointer-events-none">

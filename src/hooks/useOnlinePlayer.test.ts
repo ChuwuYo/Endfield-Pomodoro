@@ -38,7 +38,7 @@ afterEach(() => {
 describe("useOnlinePlayer playlist shrink", () => {
     it("lands on the nearest valid position instead of jumping back to the start", () => {
         const { result, rerender } = renderHook(
-            ({ playlist }) => useOnlinePlayer(playlist, false, true),
+            ({ playlist }) => useOnlinePlayer(playlist, true),
             { initialProps: { playlist: makePlaylist(86, "long") } },
         );
 
@@ -54,7 +54,7 @@ describe("useOnlinePlayer playlist shrink", () => {
 
     it("leaves an in-range index untouched when the playlist only changes content", () => {
         const { result, rerender } = renderHook(
-            ({ playlist }) => useOnlinePlayer(playlist, false, true),
+            ({ playlist }) => useOnlinePlayer(playlist, true),
             { initialProps: { playlist: makePlaylist(86, "long") } },
         );
 
@@ -85,7 +85,6 @@ describe("useOnlinePlayer playlist shrink", () => {
         renderHook(() =>
             useOnlinePlayer(
                 makePlaylist(3, "list"),
-                false,
                 true,
                 undefined,
                 onTrackPlayable,

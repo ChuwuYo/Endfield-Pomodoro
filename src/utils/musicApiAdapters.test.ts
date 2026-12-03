@@ -51,12 +51,12 @@ describe("track id recovery from real upstream payloads", () => {
         expect(track.id).toBe("explicit");
     });
 
-    it("yields an empty id rather than throwing on an unparsable url", () => {
-        const [track] = metingAdapter.parseResponse([
-            { name: "No url", artist: "A", url: "not-a-url" },
-        ]);
-
-        expect(track.id).toBe("");
+    it("filters out unplayable tracks that have neither a valid url nor an id", () => {
+        expect(() =>
+            metingAdapter.parseResponse([
+                { name: "No url", artist: "A", url: "not-a-url" },
+            ]),
+        ).toThrow(EmptyPlaylistError);
     });
 });
 
@@ -160,13 +160,12 @@ describe("metingAdapter.parseResponse", () => {
         );
     });
 
-    it("leaves localhost, IP addresses and inline lyrics unchanged", () => {
-        expect(upgradeToHttps("http://localhost/a.mp3")).toBe(
-            "http://localhost/a.mp3",
-        );
-        expect(upgradeToHttps("http://127.0.0.1/a.mp3")).toBe(
-            "http://127.0.0.1/a.mp3",
-        );
+    it("rejects localhost, private IP addresses, and non-http(s) URLs while keeping inline lyrics unchanged", () => {
+        expect(upgradeToHttps("http://localhost/a.mp3")).toBe("");
+        expect(upgradeToHttps("http://127.0.0.1/a.mp3")).toBe("");
+        expect(upgradeToHttps("http://192.168.1.1/a.mp3")).toBe("");
+        expect(upgradeToHttps("http://[::1]/a.mp3")).toBe("");
+        expect(upgradeToHttps("javascript:alert(1)//https://a")).toBe("");
         const lyric = "http://example.com\n[00:00.00]hi";
         expect(upgradeToHttps(lyric)).toBe(lyric);
     });
