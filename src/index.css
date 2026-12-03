@@ -45,7 +45,7 @@ html[lang="ko"] {
 /* --ui-scale 驱动根字号统一缩放 rem；token 取「设计 px / 15」。不用 transform/zoom 缩放：会糊字并破坏 fixed */
 :root {
   --ui-scale: 0.9;
-  --ui-root-font-size: 93.75%;
+  --ui-root-font-size: 15px;
 
   --motion-fast: 150ms;
   --motion-normal: 200ms;
