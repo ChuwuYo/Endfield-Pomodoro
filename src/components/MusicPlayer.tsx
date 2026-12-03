@@ -489,7 +489,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 <button
                     type="button"
                     onClick={closePlaylist}
-                    className="hover:text-theme-primary min-w-6 min-h-6 inline-flex items-center justify-center cursor-pointer"
+                    className="hover:text-theme-primary min-w-[24px] min-h-[24px] inline-flex items-center justify-center cursor-pointer"
                     aria-label={t("CLOSE_PLAYLIST")}
                     title={t("CLOSE_PLAYLIST")}
                 >
@@ -538,7 +538,11 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                             {index === player.currentIndex && (
                                 <Icon
                                     name="ri-volume-up-line"
-                                    className="ml-2 animate-pulse"
+                                    className={
+                                        player.isPlaying
+                                            ? "ml-2 animate-pulse"
+                                            : "ml-2"
+                                    }
                                 />
                             )}
                         </button>

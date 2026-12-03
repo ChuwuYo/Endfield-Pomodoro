@@ -190,7 +190,7 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                                     <div className="flex items-center gap-3 overflow-hidden flex-1 min-w-0">
                                         <button
                                             onClick={() => toggleTask(task.id)}
-                                            className="min-w-6 min-h-6 -m-1 inline-flex items-center justify-center flex-shrink-0 cursor-pointer"
+                                            className="min-w-[24px] min-h-[24px] -m-1 inline-flex items-center justify-center flex-shrink-0 cursor-pointer"
                                             title={t("TOGGLE_TASK")}
                                             aria-label={t("TOGGLE_TASK")}
                                         >
@@ -214,7 +214,7 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                                     </div>
                                     <button
                                         onClick={() => deleteTask(task.id)}
-                                        className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-theme-dim hover:text-red-500 transition-[opacity,color] duration-150 min-w-6 min-h-6 inline-flex items-center justify-center flex-shrink-0"
+                                        className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-theme-dim hover:text-red-500 transition-[opacity,color] duration-150 min-w-[24px] min-h-[24px] inline-flex items-center justify-center flex-shrink-0"
                                         title={t("DELETE_TASK")}
                                         aria-label={t("DELETE_TASK")}
                                     >
@@ -233,7 +233,7 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                     <div className="mt-4 pt-2 border-t border-theme-highlight flex justify-end shrink-0">
                         <button
                             onClick={clearCompleted}
-                            className="text-ui-micro font-ui-mono uppercase tracking-ui-widest text-theme-dim hover:text-theme-primary transition-colors flex items-center gap-1 min-h-6"
+                            className="text-ui-micro font-ui-mono uppercase tracking-ui-widest text-theme-dim hover:text-theme-primary transition-colors flex items-center gap-1 min-h-[24px]"
                             title={t("CLEAR_COMPLETED")}
                             aria-label={t("CLEAR_COMPLETED")}
                         >

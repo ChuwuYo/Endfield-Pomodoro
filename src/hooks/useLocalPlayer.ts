@@ -235,6 +235,7 @@ export const useLocalPlayer = (
         }));
 
         const isFirstLoad = tracksRef.current.length === 0;
+        consecutiveErrorsRef.current = 0;
         let startIndex = 0;
         if (isFirstLoad && playModeRef.current === PlayMode.RANDOM) {
             startIndex = Math.floor(Math.random() * initialTracks.length);
@@ -294,6 +295,7 @@ export const useLocalPlayer = (
 
     const playTrack = useCallback(
         (index: number, keepPlayState: boolean = false) => {
+            consecutiveErrorsRef.current = 0;
             if (index < 0 || index >= tracksRef.current.length) return;
             if (!keepPlayState) {
                 engine.setPlayIntent(true);
@@ -311,6 +313,7 @@ export const useLocalPlayer = (
     );
 
     const play = useCallback(() => {
+        consecutiveErrorsRef.current = 0;
         if (tracksRef.current.length === 0 || !enabled) return;
         if (currentIndexRef.current === -1) {
             playTrack(0);
@@ -354,6 +357,7 @@ export const useLocalPlayer = (
     }, [playMode, getNextRandomIndex, engine, snapshot.playIntent]);
 
     const handlePrev = useCallback(() => {
+        consecutiveErrorsRef.current = 0;
         const list = tracksRef.current;
         if (list.length === 0) return;
         if (playMode === PlayMode.LOOP) {
@@ -385,6 +389,7 @@ export const useLocalPlayer = (
             const currentList = tracksRef.current;
             const track = currentList[index];
             if (!track) return;
+            consecutiveErrorsRef.current = 0;
             URL.revokeObjectURL(track.blobUrl);
 
             const newList = currentList.filter((_, i) => i !== index);
@@ -415,6 +420,7 @@ export const useLocalPlayer = (
     );
 
     const clearPlaylist = useCallback(() => {
+        consecutiveErrorsRef.current = 0;
         for (const track of tracksRef.current) {
             URL.revokeObjectURL(track.blobUrl);
         }

@@ -14,6 +14,7 @@ import {
 
 const themeBootstrap = (): Plugin => ({
     name: "endfield:theme-bootstrap",
+    apply: "serve",
     transformIndexHtml: () => [
         {
             tag: "script",
@@ -51,39 +52,27 @@ const CJK_FAMILIES: Array<[string, string]> = [
     ["KO", "Noto Sans KR"],
 ];
 
-/** 注入首屏 LCP 字体预加载与按语言提前预加载 CJK 字体 CSS 的内联脚本 */
-const lcpPreloadPlugin = (): Plugin => ({
-    name: "lcp-preload",
-    transformIndexHtml: {
-        order: "post",
-        handler(_html, ctx) {
-            if (!ctx.bundle) return [];
-            const tags: Array<{
-                tag: string;
-                attrs?: Record<string, string | boolean>;
-                children?: string;
-                injectTo: "head-prepend";
-            }> = [];
+/** 注入首屏 LCP 字体预加载与外置引导脚本（主题首帧防闪烁 + 按语言预加载 CJK CSS） */
+const bootstrapAndPreloadPlugin = (): Plugin => {
+    let lcpFontHref: string | null = null;
+    let bootstrapHref: string | null = null;
 
+    return {
+        name: "bootstrap-and-preload",
+        apply: "build",
+        generateBundle(_options, bundle) {
+            lcpFontHref = null;
+            bootstrapHref = null;
             const cjkMap: Record<string, string[]> = {};
-            for (const [fileName, item] of Object.entries(ctx.bundle)) {
+
+            for (const [fileName, item] of Object.entries(bundle)) {
                 if (item.type !== "asset") continue;
                 if (
                     /^assets\/jetbrains-mono-latin-700-normal-.*\.woff2$/.test(
                         fileName,
                     )
                 ) {
-                    tags.push({
-                        tag: "link",
-                        attrs: {
-                            rel: "preload",
-                            as: "font",
-                            type: "font/woff2",
-                            crossorigin: "",
-                            href: `/${fileName}`,
-                        },
-                        injectTo: "head-prepend",
-                    });
+                    lcpFontHref = `/${fileName}`;
                 } else if (/^assets\/(400|700)-[^/]+\.css$/.test(fileName)) {
                     const source =
                         typeof item.source === "string"
@@ -99,19 +88,41 @@ const lcpPreloadPlugin = (): Plugin => ({
                 }
             }
 
-            if (Object.keys(cjkMap).length > 0) {
-                const script = `(()=>{var m=${JSON.stringify(cjkMap)},l="";try{var s=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE_KEYS.SETTINGS)})||"null");if(s&&typeof s.language==="string"&&m[s.language])l=s.language}catch{}if(!l){var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<a.length;i++){var t=String(a[i]||"").toLowerCase().replace(/_/g,"-");if(t.startsWith("zh")){var r=t.split("-")[1]||"";l=/^(tw|hk|mo|hant)/.test(r)?"TW":"CN";break}if(t.startsWith("ja")){l="JA";break}if(t.startsWith("ko")){l="KO";break}}}(m[l]||[]).forEach(function(h){var e=document.createElement("link");e.rel="preload";e.as="style";e.crossOrigin="";e.href=h;document.head.appendChild(e)})})();`;
-                tags.push({
-                    tag: "script",
-                    children: script,
-                    injectTo: "head-prepend",
-                });
-            }
+            const cjkPreloadScript =
+                Object.keys(cjkMap).length > 0
+                    ? `(()=>{var m=${JSON.stringify(cjkMap)},l="",h=0;try{var s=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE_KEYS.SETTINGS)})||"null");if(s&&typeof s.language==="string"&&/^(EN|CN|TW|JA|KO)$/.test(s.language)){l=s.language;h=1}}catch{}if(!h){var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<a.length;i++){var t=String(a[i]||"").toLowerCase().replace(/_/g,"-");if(t.startsWith("en")){l="EN";break}if(t.startsWith("zh")){var r=t.split("-")[1]||"";l=/^(tw|hk|mo|hant)/.test(r)?"TW":"CN";break}if(t.startsWith("ja")){l="JA";break}if(t.startsWith("ko")){l="KO";break}}}(m[l]||[]).forEach(function(u){var e=document.createElement("link");e.rel="preload";e.as="style";e.crossOrigin="";e.href=u;document.head.appendChild(e)})})();`
+                    : "";
 
-            return tags;
+            const refId = this.emitFile({
+                type: "asset",
+                name: "bootstrap.js",
+                source: `${buildThemeBootstrapScript()}${cjkPreloadScript}`,
+            });
+            bootstrapHref = `/${this.getFileName(refId)}`;
         },
-    },
-});
+        transformIndexHtml: {
+            order: "post",
+            handler(html) {
+                let next = html;
+                if (lcpFontHref) {
+                    const preloadTag = `<link rel="preload" as="font" type="font/woff2" crossorigin href="${lcpFontHref}">`;
+                    next = next.replace(
+                        /(<meta\s+charset=["']UTF-8["']\s*\/?>)/i,
+                        `$1\n  ${preloadTag}`,
+                    );
+                }
+                if (bootstrapHref) {
+                    const scriptTag = `<script src="${bootstrapHref}"></script>`;
+                    next = next.replace(
+                        /(<meta\s+name=["']theme-color["'][^>]*\/?>)/i,
+                        `$1\n  ${scriptTag}`,
+                    );
+                }
+                return next;
+            },
+        },
+    };
+};
 
 const AUDIO_META_CHUNK_RE =
     /[/\\]node_modules[/\\](music-metadata|strtok3|token-types|file-type|@tokenizer|peek-readable|uint8array-extras)[/\\]/;
@@ -126,6 +137,8 @@ const MUSIC_API_HOST_RE = new RegExp(
 // https://vitejs.dev/config/
 export default defineConfig(({ command }) => ({
     build: {
+        assetsInlineLimit: (filePath) =>
+            filePath.endsWith(".woff2") ? false : undefined,
         rolldownOptions: {
             output: {
                 chunkFileNames(chunkInfo) {
@@ -151,7 +164,7 @@ export default defineConfig(({ command }) => ({
     plugins: [
         themeBootstrap(),
         optimizeFontAndIconCss(),
-        lcpPreloadPlugin(),
+        bootstrapAndPreloadPlugin(),
         react(),
         babel({
             presets: [

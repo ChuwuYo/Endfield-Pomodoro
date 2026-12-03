@@ -177,7 +177,7 @@ const AudioPlayer: React.FC<{
                                 prev === "local" ? "online" : "local",
                             );
                         }}
-                        className={`px-2 py-0.5 text-ui-2xs font-ui-mono border transition-colors rounded-sm uppercase tracking-ui-wider ${
+                        className={`px-2 py-0.5 min-h-[24px] inline-flex items-center text-ui-2xs font-ui-mono border transition-colors rounded-sm uppercase tracking-ui-wider ${
                             !isOnline && audioSource === "local"
                                 ? "border-theme-highlight/30 text-theme-dim/50 cursor-not-allowed"
                                 : "border-theme-highlight/50 text-theme-dim hover:text-theme-primary hover:border-theme-primary cursor-pointer"
@@ -267,7 +267,7 @@ const AudioPlayer: React.FC<{
                                         </h2>
                                         <button
                                             onClick={closePlaylist}
-                                            className="text-theme-dim hover:text-theme-primary p-1 min-w-6 min-h-6 inline-flex items-center justify-center cursor-pointer"
+                                            className="text-theme-dim hover:text-theme-primary p-1 min-w-[24px] min-h-[24px] inline-flex items-center justify-center cursor-pointer"
                                             aria-label={t("CLOSE_PLAYLIST")}
                                             title={t("CLOSE_PLAYLIST")}
                                         >
@@ -372,7 +372,7 @@ const AudioPlayer: React.FC<{
                                                                         idx,
                                                                     );
                                                                 }}
-                                                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-theme-dim hover:text-red-500 transition-[opacity,color] duration-150 min-w-6 min-h-6 inline-flex items-center justify-center flex-shrink-0 self-center cursor-pointer"
+                                                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-theme-dim hover:text-red-500 transition-[opacity,color] duration-150 min-w-[24px] min-h-[24px] inline-flex items-center justify-center flex-shrink-0 self-center cursor-pointer"
                                                                 title={t(
                                                                     "DELETE_TRACK",
                                                                 )}
@@ -400,7 +400,7 @@ const AudioPlayer: React.FC<{
                                         </div>
                                         <button
                                             onClick={localPlayer.clearPlaylist}
-                                            className="text-ui-xs font-ui-mono px-3 py-1 text-red-500/70 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                            className="text-ui-xs font-ui-mono px-3 py-1 min-h-[24px] text-red-500/70 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                                             disabled={
                                                 localPlayer.playlist.length ===
                                                 0
@@ -412,7 +412,7 @@ const AudioPlayer: React.FC<{
                                             onClick={() =>
                                                 fileInputRef.current?.click()
                                             }
-                                            className="text-ui-xs font-ui-mono border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-black px-4 py-1 min-h-6 transition-colors duration-150 uppercase flex items-center gap-1 cursor-pointer"
+                                            className="text-ui-xs font-ui-mono border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-black px-4 py-1 min-h-[24px] transition-colors duration-150 uppercase flex items-center gap-1 cursor-pointer"
                                         >
                                             <Icon
                                                 name="ri-add-line"

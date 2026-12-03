@@ -312,7 +312,9 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         </span>
                         {currentTrackName ? (
                             <div className="flex flex-col mt-1">
-                                <div className="text-ui-sm font-ui-mono text-theme-primary truncate animate-pulse-fast leading-ui-tight">
+                                <div
+                                    className={`text-ui-sm font-ui-mono text-theme-primary truncate leading-ui-tight ${isPlaying ? "animate-pulse-fast" : ""}`}
+                                >
                                     {isPlaying ? "► " : "❚❚ "}{" "}
                                     {currentTrackName}
                                 </div>
@@ -389,7 +391,9 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                                                 filter: "drop-shadow(0 0 4px color-mix(in srgb, var(--color-primary) 60%, transparent))",
                                             }}
                                         >
-                                            <div className="absolute inset-0 bg-gradient-to-r from-theme-primary/20 to-transparent animate-pulse-fast"></div>
+                                            <div
+                                                className={`absolute inset-0 bg-gradient-to-r from-theme-primary/20 to-transparent ${isPlaying ? "animate-pulse-fast" : ""}`}
+                                            ></div>
                                         </div>
                                     )}
                             </div>
@@ -482,6 +486,8 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                 </button>
 
                 <button
+                    data-play-pause=""
+                    data-playing={isPlaying ? "true" : "false"}
                     onClick={onPlayPause}
                     disabled={playlistCount === 0}
                     className={`w-14 h-9 flex items-center justify-center border transition-colors rounded-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${isPlaying ? "bg-theme-primary text-black border-theme-primary" : "border-theme-highlight text-theme-text hover:border-theme-primary"}`}
@@ -508,7 +514,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                 <div className="flex-1 h-9 flex items-center gap-2 px-2 border border-theme-highlight/30 rounded-sm bg-black/10">
                     <button
                         type="button"
-                        className="bg-transparent border-0 p-0 min-w-6 min-h-6 inline-flex items-center justify-center text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors"
+                        className="bg-transparent border-0 p-0 min-w-[24px] min-h-[24px] inline-flex items-center justify-center text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors"
                         aria-label={
                             displayVolume === 0 ? t("UNMUTE") : t("MUTE")
                         }
@@ -540,7 +546,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         aria-valuemax={100}
                         aria-valuenow={volumeValueNow}
                         aria-valuetext={`${volumeValueNow}%`}
-                        className="w-full h-4 flex items-center relative group cursor-pointer touch-none"
+                        className="w-full min-h-[24px] flex items-center relative group cursor-pointer touch-none"
                         style={{ touchAction: "none" }}
                         onPointerDown={handleVolumePointerDown}
                         onPointerMove={handleVolumePointerMove}

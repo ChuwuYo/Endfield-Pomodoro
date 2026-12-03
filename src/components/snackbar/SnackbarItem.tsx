@@ -7,6 +7,7 @@ type SnackbarItemProps = {
     action?: SnackbarAction;
     actionLabel?: string;
     dismissLabel: string;
+    exiting?: boolean;
     onAction?: () => void;
     onDismiss: () => void;
 };
@@ -40,14 +41,16 @@ export function SnackbarItem({
     action,
     actionLabel,
     dismissLabel,
+    exiting,
     onAction,
     onDismiss,
 }: SnackbarItemProps) {
     const a11y = snackbarA11y(tone);
+    const isExiting = exiting ?? false;
 
     return (
         <div
-            className="p-3 bg-theme-surface border border-theme-primary shadow-lg animate-snackbar-in"
+            className={`p-3 bg-theme-surface border border-theme-primary shadow-lg ${isExiting ? "animate-snackbar-out" : "animate-snackbar-in"}`}
             aria-atomic="true"
             {...a11y}
         >
@@ -64,7 +67,7 @@ export function SnackbarItem({
                         <button
                             type="button"
                             onClick={onAction}
-                            className="text-ui-micro font-ui-mono px-2 py-1 min-h-6 text-theme-primary border border-theme-primary/50 hover:border-theme-primary hover:bg-theme-primary/10 transition-colors duration-150 rounded-sm cursor-pointer"
+                            className="text-ui-micro font-ui-mono px-2 py-1 min-h-[24px] text-theme-primary border border-theme-primary/50 hover:border-theme-primary hover:bg-theme-primary/10 transition-colors duration-150 rounded-sm cursor-pointer"
                         >
                             {actionLabel}
                         </button>
@@ -73,7 +76,7 @@ export function SnackbarItem({
                 <button
                     type="button"
                     onClick={onDismiss}
-                    className="p-1 min-w-6 min-h-6 inline-flex items-center justify-center hover:bg-theme-primary/10 rounded transition-colors group flex-shrink-0 cursor-pointer"
+                    className="p-1 min-w-[24px] min-h-[24px] inline-flex items-center justify-center hover:bg-theme-primary/10 rounded transition-colors group flex-shrink-0 cursor-pointer"
                     aria-label={dismissLabel}
                     title={dismissLabel}
                 >

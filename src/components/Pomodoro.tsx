@@ -19,6 +19,7 @@ import {
     type StoredTimerPayload,
 } from "../utils/pomodoroState";
 import {
+    getSessionCountSnapshot,
     publishTimerTick,
     recordWorkSessionComplete,
     resetSessionStats,
@@ -87,14 +88,12 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
         settingsRef.current = settings;
     }, [settings]);
 
-    const sessionCountRef = useRef(sessionCount);
-    useEffect(() => {
-        sessionCountRef.current = sessionCount;
-    }, [sessionCount]);
-
     const [restored] = useState(readRestoredTimer);
     const initialMode = restored?.mode ?? TimerMode.WORK;
-    const initialModeTotal = durationSecondsForMode(initialMode, settings);
+    const defaultModeTotal = durationSecondsForMode(initialMode, settings);
+    const initialModeTotal =
+        restored?.totalSeconds ??
+        Math.max(defaultModeTotal, restored?.timeLeft ?? 0);
 
     const [mode, setMode] = useState<TimerMode>(initialMode);
     const [runTotalSeconds, setRunTotalSeconds] =
@@ -179,7 +178,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
         const currentMode = modeRef.current;
         const { nextMode, nextSessionCount } = advancePomodoroState(
             currentMode,
-            sessionCountRef.current,
+            getSessionCountSnapshot(),
             LONG_BREAK_INTERVAL,
         );
 
@@ -239,12 +238,14 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
                       timeLeft: timeLeftRef.current,
                       isActive: true,
                       startTs: Date.now(),
+                      totalSeconds: runTotalSecondsRef.current,
                   }
                 : {
                       mode: modeRef.current,
                       timeLeft: timeLeftRef.current,
                       isActive: false,
                       startTs: null,
+                      totalSeconds: runTotalSecondsRef.current,
                   };
             persistTimerPayload(payload);
         };

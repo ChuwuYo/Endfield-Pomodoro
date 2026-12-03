@@ -12,18 +12,21 @@ export type StoredTimerPayload =
           timeLeft: number;
           isActive: true;
           startTs: number;
+          totalSeconds?: number;
       }
     | {
           mode: TimerMode;
           timeLeft: number;
           isActive: false;
           startTs: null;
+          totalSeconds?: number;
       };
 export type RestoredTimer = {
     mode?: TimerMode;
     timeLeft: number | null;
     isActive: boolean;
     expired: boolean;
+    totalSeconds: number | null;
 };
 
 const TIMER_MODE_VALUES = new Set<string>(Object.values(TimerMode));
@@ -75,6 +78,12 @@ export const parseStoredTimerPayload = (
         typeof raw.startTs === "number" && Number.isFinite(raw.startTs)
             ? raw.startTs
             : null;
+    const candidateTotal =
+        typeof raw.totalSeconds === "number" &&
+        Number.isFinite(raw.totalSeconds) &&
+        raw.totalSeconds > 0
+            ? Math.floor(raw.totalSeconds)
+            : null;
 
     let restoredTime: number | null = null;
     let restoredActive = false;
@@ -101,6 +110,7 @@ export const parseStoredTimerPayload = (
         timeLeft: restoredTime,
         isActive: restoredActive,
         expired,
+        totalSeconds: candidateTotal,
     };
 };
 

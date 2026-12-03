@@ -379,6 +379,18 @@ body {
   }
 }
 
+@keyframes snackbar-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
 @keyframes snackbar-fade {
   from {
     opacity: 0;
@@ -386,6 +398,16 @@ body {
 
   to {
     opacity: 1;
+  }
+}
+
+@keyframes snackbar-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
   }
 }
 
@@ -415,6 +437,10 @@ body {
 
 .animate-snackbar-in {
   animation: snackbar-in var(--motion-slow) var(--ease-out-quart) both;
+}
+
+.animate-snackbar-out {
+  animation: snackbar-out var(--motion-fast) var(--ease-out-quart) both;
 }
 
 .ef-dropdown-enter {
@@ -568,6 +594,10 @@ html[data-page-hidden="true"] *::after {
   .ef-dropdown-enter,
   .ef-modal-enter {
     animation: snackbar-fade var(--motion-fast) ease-out both;
+  }
+
+  .animate-snackbar-out {
+    animation: snackbar-fade-out var(--motion-fast) ease-out both;
   }
 
   .text-hover-fill::before {

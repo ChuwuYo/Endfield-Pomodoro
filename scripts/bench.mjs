@@ -161,6 +161,8 @@ const launchChrome = async (profileDir) => {
             "--disable-background-timer-throttling",
             "--disable-renderer-backgrounding",
             "--disable-backgrounding-occluded-windows",
+            // 合成 btn.click() 不计入 user activation；否则 audio.play() 抛 NotAllowedError，data-playing 永不为 true
+            "--autoplay-policy=no-user-gesture-required",
             "--window-size=1440,900",
             "about:blank",
         ],
@@ -520,12 +522,33 @@ const run = async () => {
             cdp,
             sessionId,
             `(() => {
-              const btn = document.querySelector('button[aria-label*="play" i], button[aria-label*="播放"], button[aria-label*="再生"], button[aria-label*="재생"]');
+              const btn = document.querySelector('button[data-play-pause]');
               if (!btn) return false;
               btn.click();
               return true;
             })()`,
         );
+        if (!playClicked) {
+            throw new Error(
+                "Play/Pause button (button[data-play-pause]) not found",
+            );
+        }
+        const playDeadline = Date.now() + 2000;
+        let isPlayingNow = false;
+        while (Date.now() < playDeadline) {
+            isPlayingNow = await evaluate(
+                cdp,
+                sessionId,
+                `Boolean(document.querySelector('button[data-play-pause][data-playing="true"]'))`,
+            );
+            if (isPlayingNow) break;
+            await new Promise((r) => setTimeout(r, 50));
+        }
+        if (!isPlayingNow) {
+            throw new Error(
+                "Audio player did not enter playing state within 2000ms",
+            );
+        }
         await new Promise((r) => setTimeout(r, 400));
         await evaluate(cdp, sessionId, "window.__bench.startWindow()");
         const playBefore = await metricsOf(cdp, sessionId);
@@ -562,14 +585,20 @@ const run = async () => {
             await cdp.send("Page.reload", {}, sessionId);
             await themeLoaded;
             const deadline = Date.now() + 5000;
+            let ready = false;
             while (Date.now() < deadline) {
-                const ready = await evaluate(
+                ready = await evaluate(
                     cdp,
                     sessionId,
                     `Boolean(document.querySelector(${JSON.stringify(readySelector)}))`,
                 );
                 if (ready) break;
                 await new Promise((r) => setTimeout(r, 50));
+            }
+            if (!ready) {
+                throw new Error(
+                    `Theme ${theme} did not render ${readySelector} within 5000ms`,
+                );
             }
             return evaluate(
                 cdp,
@@ -706,7 +735,15 @@ const STRICT_METRICS = new Set([
     "launch.domNodes",
     "launch.cjkCssLate",
     "launch.fontRequests",
+    "themes.tacticalDomNodes",
+    "themes.mikuDomNodes",
 ]);
+const NON_GATED_PREFIXES = ["config."];
+const NON_GATED_METRICS = new Set(["launch.cjkCssChunks"]);
+const HIGHER_IS_BETTER = new Set(["tick.fps"]);
+const isGatedMetric = (key) =>
+    !NON_GATED_METRICS.has(key) &&
+    !NON_GATED_PREFIXES.some((prefix) => key.startsWith(prefix));
 const FORCE_SAVE = process.argv.includes("--force-save");
 
 const runs = [];
@@ -779,21 +816,25 @@ if (SAVE) {
             ? JSON.parse(await readFile(BASELINE, "utf8"))
             : numbers;
     const ratcheted = Object.fromEntries(
-        Object.entries(previous).flatMap(([key, value]) =>
-            typeof numbers[key] === "number"
-                ? [
-                      [
-                          key,
-                          FORCE_SAVE
-                              ? numbers[key]
-                              : Math.min(value, numbers[key]),
-                      ],
-                  ]
-                : [[key, value]],
-        ),
+        Object.entries(previous)
+            .filter(([key]) => isGatedMetric(key))
+            .flatMap(([key, value]) =>
+                typeof numbers[key] === "number"
+                    ? [
+                          [
+                              key,
+                              FORCE_SAVE
+                                  ? numbers[key]
+                                  : HIGHER_IS_BETTER.has(key)
+                                    ? Math.max(value, numbers[key])
+                                    : Math.min(value, numbers[key]),
+                          ],
+                      ]
+                    : [[key, value]],
+            ),
     );
     for (const [key, value] of Object.entries(numbers)) {
-        if (!(key in ratcheted)) ratcheted[key] = value;
+        if (isGatedMetric(key) && !(key in ratcheted)) ratcheted[key] = value;
     }
     await writeFile(BASELINE, `${JSON.stringify(ratcheted, null, 4)}\n`);
     console.error(
@@ -812,19 +853,33 @@ if (!existsSync(BASELINE)) {
 const baseline = JSON.parse(await readFile(BASELINE, "utf8"));
 const regressions = [];
 for (const [key, ceiling] of Object.entries(baseline)) {
+    if (!isGatedMetric(key)) continue;
     const value = numbers[key];
     if (typeof value !== "number") continue;
-    const limit = STRICT_METRICS.has(key) ? ceiling : ceiling * (1 + TOLERANCE);
-    if (value > limit) {
-        regressions.push({ key, was: ceiling, now: value });
+    if (HIGHER_IS_BETTER.has(key)) {
+        const floor = ceiling * (1 - TOLERANCE);
+        if (value < floor) {
+            regressions.push({ key, was: ceiling, now: value });
+        }
+    } else {
+        const limit = STRICT_METRICS.has(key)
+            ? ceiling
+            : ceiling * (1 + TOLERANCE);
+        if (value > limit) {
+            regressions.push({ key, was: ceiling, now: value });
+        }
     }
 }
 
 const wins = Object.entries(baseline)
-    .filter(
-        ([key, ceiling]) =>
-            typeof numbers[key] === "number" && numbers[key] < ceiling,
-    )
+    .filter(([key, ceiling]) => {
+        if (!isGatedMetric(key) || typeof numbers[key] !== "number") {
+            return false;
+        }
+        return HIGHER_IS_BETTER.has(key)
+            ? numbers[key] > ceiling
+            : numbers[key] < ceiling;
+    })
     .map(([key, ceiling]) => ({ key, was: ceiling, now: numbers[key] }));
 
 if (wins.length) {

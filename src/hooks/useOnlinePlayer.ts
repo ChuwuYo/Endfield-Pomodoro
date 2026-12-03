@@ -119,6 +119,7 @@ export const useOnlinePlayer = (
         if (fixAbortRef.current) {
             fixAbortRef.current.abort();
             fixAbortRef.current = null;
+            trackRetryRef.current = { index: -1, id: "", fixed: false };
         }
     }, [clearRetryTimer]);
 
@@ -346,12 +347,22 @@ export const useOnlinePlayer = (
 
     const currentSong = playlist[currentIndex];
     useRetryOnReconnect(
-        snapshot.awaitingNetworkUrl !== null &&
-            snapshot.awaitingNetworkUrl === currentSong?.url,
-        () => engine.reconnectCurrentTrack(),
+        snapshot.status === "awaiting_network" &&
+            (snapshot.awaitingNetworkUrl === null
+                ? !currentSong?.url
+                : snapshot.awaitingNetworkUrl === currentSong?.url),
+        () => {
+            if (currentSong?.url) {
+                engine.reconnectCurrentTrack();
+            } else if (enabled && engine.getSnapshot().playIntent) {
+                engine.clearSourcePreservingIntent();
+                handleTrackFailure(engine.getRequestId(), "", 0, true);
+            }
+        },
     );
 
     const play = useCallback(() => {
+        consecutiveErrorsRef.current = 0;
         if (playlist.length === 0 || !enabled) return;
         const song = playlist[currentIndex];
         if (!song?.url) {
@@ -397,6 +408,7 @@ export const useOnlinePlayer = (
     ]);
 
     const handlePrev = useCallback(() => {
+        consecutiveErrorsRef.current = 0;
         if (playlist.length === 0) return;
         if (playMode === PlayMode.LOOP) {
             engine.restartCurrentTrack(snapshot.playIntent);
@@ -429,6 +441,7 @@ export const useOnlinePlayer = (
 
     const playTrack = useCallback(
         (index: number, keepPlayState: boolean = false) => {
+            consecutiveErrorsRef.current = 0;
             if (index < 0 || index >= playlist.length) return;
             if (!keepPlayState) {
                 engine.setPlayIntent(true);

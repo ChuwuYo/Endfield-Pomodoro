@@ -28,14 +28,18 @@ type SnackbarProviderProps = {
     children: ReactNode;
 };
 
+const SNACKBAR_EXIT_MS = 160;
+
 export function SnackbarProvider({
     language,
     children,
 }: SnackbarProviderProps) {
     const [items, setItems] = useState<SnackbarRecord[]>([]);
+    const [exitingIds, setExitingIds] = useState<Set<string>>(() => new Set());
     /** 队列权威快照：连续 show/dismiss 在重渲染前也保持正确衔接 */
     const itemsRef = useRef<SnackbarRecord[]>([]);
     const timersRef = useRef<Map<string, number>>(new Map());
+    const exitTimersRef = useRef<Map<string, number>>(new Map());
     const onDismissRef = useRef<Map<string, (() => void) | undefined>>(
         new Map(),
     );
@@ -49,29 +53,67 @@ export function SnackbarProvider({
         }
     }, []);
 
+    const clearExitTimer = useCallback((id: string) => {
+        const timer = exitTimersRef.current.get(id);
+        if (timer != null) {
+            clearTimeout(timer);
+            exitTimersRef.current.delete(id);
+        }
+    }, []);
+
     const releaseDropped = useCallback(
         (dropped: SnackbarRecord[]) => {
+            if (dropped.length === 0) return;
             for (const old of dropped) {
                 clearTimer(old.id);
+                clearExitTimer(old.id);
                 const onDismiss = onDismissRef.current.get(old.id);
                 onDismissRef.current.delete(old.id);
                 if (onDismiss) {
                     queueMicrotask(onDismiss);
                 }
             }
+            setExitingIds((prev) => {
+                if (prev.size === 0) return prev;
+                const next = new Set(prev);
+                for (const old of dropped) next.delete(old.id);
+                return next;
+            });
         },
-        [clearTimer],
+        [clearExitTimer, clearTimer],
     );
 
     const dismiss = useCallback(
         (id: string) => {
             clearTimer(id);
+            if (
+                !itemsRef.current.some((item) => item.id === id) ||
+                exitTimersRef.current.has(id)
+            ) {
+                return;
+            }
             const onDismiss = onDismissRef.current.get(id);
             onDismissRef.current.delete(id);
-            const next = itemsRef.current.filter((item) => item.id !== id);
-            itemsRef.current = next;
-            setItems(next);
             onDismiss?.();
+
+            setExitingIds((prev) => {
+                const next = new Set(prev);
+                next.add(id);
+                return next;
+            });
+            const exitTimer = window.setTimeout(() => {
+                exitTimersRef.current.delete(id);
+                const next = itemsRef.current.filter((item) => item.id !== id);
+                itemsRef.current = next;
+                setItems(next);
+                setExitingIds((prev) => {
+                    if (!prev.has(id)) return prev;
+                    const updated = new Set(prev);
+                    updated.delete(id);
+                    return updated;
+                });
+            }, SNACKBAR_EXIT_MS);
+            exitTimersRef.current.set(id, exitTimer);
         },
         [clearTimer],
     );
@@ -79,6 +121,15 @@ export function SnackbarProvider({
     const show = useCallback(
         (options: SnackbarShowOptions) => {
             const id = options.id ?? createId();
+            if (exitTimersRef.current.has(id)) {
+                clearExitTimer(id);
+                setExitingIds((prev) => {
+                    if (!prev.has(id)) return prev;
+                    const next = new Set(prev);
+                    next.delete(id);
+                    return next;
+                });
+            }
             const durationMs =
                 options.durationMs === undefined
                     ? options.action
@@ -116,17 +167,22 @@ export function SnackbarProvider({
 
             return id;
         },
-        [clearTimer, dismiss, releaseDropped],
+        [clearExitTimer, clearTimer, dismiss, releaseDropped],
     );
 
     useEffect(() => {
         const timers = timersRef.current;
+        const exitTimers = exitTimersRef.current;
         const onDismissHandlers = onDismissRef.current;
         return () => {
             for (const timer of timers.values()) {
                 clearTimeout(timer);
             }
+            for (const timer of exitTimers.values()) {
+                clearTimeout(timer);
+            }
             timers.clear();
+            exitTimers.clear();
             onDismissHandlers.clear();
         };
     }, []);
@@ -158,6 +214,7 @@ export function SnackbarProvider({
                                         : undefined
                                 }
                                 dismissLabel={t("CLOSE")}
+                                exiting={exitingIds.has(item.id)}
                                 onAction={
                                     item.action
                                         ? () => {

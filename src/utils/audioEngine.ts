@@ -274,6 +274,7 @@ export class AudioEngine {
                 audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
             ) {
                 console.warn("Audio loading timeout");
+                audio?.pause();
                 this.playIntent = false;
                 this.status = this.loadedUrl ? "paused" : "idle";
                 this.emit();
@@ -485,6 +486,8 @@ export class AudioEngine {
     }
 
     restartCurrentTrack(shouldPlay: boolean): void {
+        this.bumpRequest();
+        this.awaitingNetworkUrl = null;
         const audio = this.audio;
         this.currentTime = 0;
         this.lastTime = 0;
@@ -496,10 +499,7 @@ export class AudioEngine {
             }
         }
         if (shouldPlay && this.enabled && this.loadedUrl) {
-            this.playIntent = true;
-            this.status = "playing";
-            this.emit();
-            this.safePlay(this.requestId, { allowNotSupported: true });
+            this.play();
         } else {
             this.playIntent = false;
             audio?.pause();
