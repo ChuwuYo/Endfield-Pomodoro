@@ -295,7 +295,6 @@ export const useLocalPlayer = (
 
     const playTrack = useCallback(
         (index: number, keepPlayState: boolean = false) => {
-            consecutiveErrorsRef.current = 0;
             if (index < 0 || index >= tracksRef.current.length) return;
             if (!keepPlayState) {
                 engine.setPlayIntent(true);
@@ -313,7 +312,6 @@ export const useLocalPlayer = (
     );
 
     const play = useCallback(() => {
-        consecutiveErrorsRef.current = 0;
         if (tracksRef.current.length === 0 || !enabled) return;
         if (currentIndexRef.current === -1) {
             playTrack(0);
@@ -340,7 +338,6 @@ export const useLocalPlayer = (
     }, [snapshot.isPlaying, pause, play, playTrack]);
 
     const handleNext = useCallback(() => {
-        consecutiveErrorsRef.current = 0;
         const list = tracksRef.current;
         if (list.length === 0) return;
         const idx = currentIndexRef.current;
@@ -357,7 +354,6 @@ export const useLocalPlayer = (
     }, [playMode, getNextRandomIndex, engine, snapshot.playIntent]);
 
     const handlePrev = useCallback(() => {
-        consecutiveErrorsRef.current = 0;
         const list = tracksRef.current;
         if (list.length === 0) return;
         if (playMode === PlayMode.LOOP) {

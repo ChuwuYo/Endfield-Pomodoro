@@ -362,7 +362,6 @@ export const useOnlinePlayer = (
     );
 
     const play = useCallback(() => {
-        consecutiveErrorsRef.current = 0;
         if (playlist.length === 0 || !enabled) return;
         const song = playlist[currentIndex];
         if (!song?.url) {
@@ -387,7 +386,6 @@ export const useOnlinePlayer = (
     }, [snapshot.isPlaying, pause, play]);
 
     const handleNext = useCallback(() => {
-        consecutiveErrorsRef.current = 0;
         if (playlist.length === 0) return;
         const nextIndex =
             playMode === PlayMode.RANDOM
@@ -408,7 +406,6 @@ export const useOnlinePlayer = (
     ]);
 
     const handlePrev = useCallback(() => {
-        consecutiveErrorsRef.current = 0;
         if (playlist.length === 0) return;
         if (playMode === PlayMode.LOOP) {
             engine.restartCurrentTrack(snapshot.playIntent);
@@ -441,7 +438,6 @@ export const useOnlinePlayer = (
 
     const playTrack = useCallback(
         (index: number, keepPlayState: boolean = false) => {
-            consecutiveErrorsRef.current = 0;
             if (index < 0 || index >= playlist.length) return;
             if (!keepPlayState) {
                 engine.setPlayIntent(true);

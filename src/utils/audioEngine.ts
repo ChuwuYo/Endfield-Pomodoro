@@ -274,7 +274,11 @@ export class AudioEngine {
                 audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
             ) {
                 console.warn("Audio loading timeout");
-                audio?.pause();
+                if (audio) {
+                    audio.pause();
+                    audio.removeAttribute("src");
+                    audio.load();
+                }
                 this.playIntent = false;
                 this.status = this.loadedUrl ? "paused" : "idle";
                 this.emit();
@@ -459,7 +463,11 @@ export class AudioEngine {
         }
         this.playIntent = true;
         const audio = this.ensureAudio();
-        if (this.status === "error" || audio.error) {
+        if (
+            this.status === "error" ||
+            audio.error ||
+            !audio.getAttribute("src")
+        ) {
             this.loadTrack(this.loadedUrl, { force: true });
             return true;
         }

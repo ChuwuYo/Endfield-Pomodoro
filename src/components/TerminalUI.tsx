@@ -1,26 +1,17 @@
 import type React from "react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import { DEFAULT_THEME } from "../config/themes";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { ThemePreset } from "../types";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { getThemeSlots } from "./themes/registry";
 
-const ThemeRetryOnOnline: React.FC<{ onOnline: () => void }> = ({
-    onOnline,
-}) => {
-    useEffect(() => {
-        window.addEventListener("online", onOnline);
-        return () => window.removeEventListener("online", onOnline);
-    }, [onOnline]);
-    return null;
-};
+const FALLBACK_EMPTY = () => null;
 
 export const BackgroundLayer: React.FC<{ theme?: ThemePreset }> = ({
     theme,
 }) => {
     const resolvedTheme = theme ?? DEFAULT_THEME;
-    const [retryNonce, setRetryNonce] = useState(0);
     const { Background } = getThemeSlots(resolvedTheme);
 
     return (
@@ -29,12 +20,9 @@ export const BackgroundLayer: React.FC<{ theme?: ThemePreset }> = ({
             aria-hidden="true"
         >
             <ErrorBoundary
-                key={`${resolvedTheme}-${retryNonce}`}
-                fallback={() => (
-                    <ThemeRetryOnOnline
-                        onOnline={() => setRetryNonce((n) => n + 1)}
-                    />
-                )}
+                key={resolvedTheme}
+                fallback={FALLBACK_EMPTY}
+                retryOnOnline
             >
                 <Suspense fallback={null}>
                     <Background />
@@ -49,7 +37,6 @@ export const ForegroundLayer: React.FC<{ theme?: ThemePreset }> = ({
 }) => {
     const isMobile = useIsMobile();
     const resolvedTheme = theme ?? DEFAULT_THEME;
-    const [retryNonce, setRetryNonce] = useState(0);
 
     if (isMobile) return null;
 
@@ -58,12 +45,9 @@ export const ForegroundLayer: React.FC<{ theme?: ThemePreset }> = ({
 
     return (
         <ErrorBoundary
-            key={`${resolvedTheme}-${retryNonce}`}
-            fallback={() => (
-                <ThemeRetryOnOnline
-                    onOnline={() => setRetryNonce((n) => n + 1)}
-                />
-            )}
+            key={resolvedTheme}
+            fallback={FALLBACK_EMPTY}
+            retryOnOnline
         >
             <Suspense fallback={null}>
                 <Foreground />
@@ -77,18 +61,14 @@ export const DecorationLayer: React.FC<{
     footerHeight: number;
 }> = ({ theme, footerHeight }) => {
     const resolvedTheme = theme ?? DEFAULT_THEME;
-    const [retryNonce, setRetryNonce] = useState(0);
     const { Decorations } = getThemeSlots(resolvedTheme);
     if (!Decorations) return null;
 
     return (
         <ErrorBoundary
-            key={`${resolvedTheme}-${retryNonce}`}
-            fallback={() => (
-                <ThemeRetryOnOnline
-                    onOnline={() => setRetryNonce((n) => n + 1)}
-                />
-            )}
+            key={resolvedTheme}
+            fallback={FALLBACK_EMPTY}
+            retryOnOnline
         >
             <Suspense fallback={null}>
                 <Decorations footerHeight={footerHeight} />

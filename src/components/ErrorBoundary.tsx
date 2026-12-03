@@ -7,6 +7,7 @@ import { Icon } from "./ui/Icon";
 type ErrorBoundaryProps = {
     children: React.ReactNode;
     fallback?: (reset: () => void) => React.ReactNode;
+    retryOnOnline?: boolean;
 };
 
 type ErrorBoundaryState = {
@@ -66,9 +67,23 @@ export class ErrorBoundary extends React.Component<
         return { error };
     }
 
+    componentDidMount() {
+        window.addEventListener("online", this.handleOnline);
+    }
+
+    componentWillUnmount() {
+        window.removeEventListener("online", this.handleOnline);
+    }
+
     componentDidCatch(error: Error, info: React.ErrorInfo) {
         console.error("[ErrorBoundary]", error, info.componentStack);
     }
+
+    private handleOnline = () => {
+        if (this.state.error && this.props.retryOnOnline) {
+            this.setState({ error: null });
+        }
+    };
 
     private handleReload = () => {
         window.location.reload();
