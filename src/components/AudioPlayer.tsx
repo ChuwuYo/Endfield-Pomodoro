@@ -177,7 +177,7 @@ const AudioPlayer: React.FC<{
                                 prev === "local" ? "online" : "local",
                             );
                         }}
-                        className={`px-2 py-0.5 min-h-[24px] inline-flex items-center text-ui-2xs font-ui-mono border transition-colors rounded-sm uppercase tracking-ui-wider ${
+                        className={`relative px-2 py-0.5 text-ui-2xs font-ui-mono border transition-colors rounded-sm uppercase tracking-ui-wider after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] ${
                             !isOnline && audioSource === "local"
                                 ? "border-theme-highlight/30 text-theme-dim/50 cursor-not-allowed"
                                 : "border-theme-highlight/50 text-theme-dim hover:text-theme-primary hover:border-theme-primary cursor-pointer"
