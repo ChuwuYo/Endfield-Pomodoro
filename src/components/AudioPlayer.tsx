@@ -11,9 +11,27 @@ import { useTranslation } from "../utils/i18n";
 import MusicPlayer from "./MusicPlayer";
 import PlayerInterface from "./PlayerInterface";
 import { useSnackbar } from "./snackbar";
-import { Panel } from "./ui";
+import { Icon, Panel } from "./ui";
 
 const NETWORK_RESTORED_SNACKBAR_ID = "network-restored";
+
+const readStoredAudioSource = (): "local" | "online" => {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEYS.AUDIO_SOURCE);
+        return saved === "local" || saved === "online" ? saved : "online";
+    } catch (error) {
+        console.error("Failed to read audio source", error);
+        return "online";
+    }
+};
+
+const writeStoredAudioSource = (source: "local" | "online"): void => {
+    try {
+        localStorage.setItem(STORAGE_KEYS.AUDIO_SOURCE, source);
+    } catch (error) {
+        console.error("Failed to persist audio source", error);
+    }
+};
 
 const AudioPlayer: React.FC<{
     language: Language;
@@ -25,15 +43,9 @@ const AudioPlayer: React.FC<{
     const fileInputRef = useRef<HTMLInputElement>(null);
     const itemRefs = useRef<Map<number, HTMLLIElement>>(new Map());
 
-    const [audioSource, setAudioSource] = useState<"local" | "online">(() => {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.AUDIO_SOURCE);
-            return saved === "local" || saved === "online" ? saved : "online";
-        } catch (error) {
-            console.error("Failed to read audio source", error);
-            return "online";
-        }
-    });
+    const [audioSource, setAudioSource] = useState<"local" | "online">(
+        readStoredAudioSource,
+    );
 
     const handleLocalPlaybackError = useCallback(() => {
         snackbar.show({
@@ -83,11 +95,7 @@ const AudioPlayer: React.FC<{
     }, [audioSource, localPlayer.playlist]);
 
     useEffect(() => {
-        try {
-            localStorage.setItem(STORAGE_KEYS.AUDIO_SOURCE, audioSource);
-        } catch (error) {
-            console.error("Failed to persist audio source", error);
-        }
+        writeStoredAudioSource(audioSource);
     }, [audioSource]);
 
     const [showPlaylist, setShowPlaylist] = useState(false);
@@ -243,7 +251,7 @@ const AudioPlayer: React.FC<{
                                     aria-modal="true"
                                     aria-labelledby="local-playlist-title"
                                     tabIndex={-1}
-                                    className="w-full max-w-lg bg-theme-base/95 border border-theme-primary/50 shadow-[0_0_50px_rgba(0,0,0,0.8)] relative flex flex-col max-h-[80vh] backdrop-blur-xl z-10 outline-none"
+                                    className="w-full max-w-lg bg-theme-base/95 border border-theme-primary/50 shadow-[0_0_50px_rgba(0,0,0,0.8)] relative flex flex-col max-h-[80vh] z-10 outline-none"
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <div className="flex items-center justify-between p-4 border-b border-theme-highlight bg-theme-surface/50">
@@ -259,7 +267,10 @@ const AudioPlayer: React.FC<{
                                             aria-label={t("CLOSE_PLAYLIST")}
                                             title={t("CLOSE_PLAYLIST")}
                                         >
-                                            <i className="ri-close-line icon-ui-xl"></i>
+                                            <Icon
+                                                name="ri-close-line"
+                                                className="icon-ui-xl"
+                                            />
                                         </button>
                                     </div>
 
@@ -341,7 +352,10 @@ const AudioPlayer: React.FC<{
                                                                     localPlayer.currentIndex &&
                                                                     localPlayer.isPlaying && (
                                                                         <span className="text-ui-xs text-theme-primary animate-pulse ml-2 flex items-center flex-shrink-0">
-                                                                            <i className="ri-rhythm-line icon-ui-md"></i>
+                                                                            <Icon
+                                                                                name="ri-rhythm-line"
+                                                                                className="icon-ui-md"
+                                                                            />
                                                                         </span>
                                                                     )}
                                                             </button>
@@ -360,7 +374,10 @@ const AudioPlayer: React.FC<{
                                                                 )}
                                                                 aria-label={`${t("DELETE_TRACK")}: ${track.artist ? `${track.name} — ${track.artist}` : track.name}`}
                                                             >
-                                                                <i className="ri-close-line icon-ui-lg"></i>
+                                                                <Icon
+                                                                    name="ri-close-line"
+                                                                    className="icon-ui-lg"
+                                                                />
                                                             </button>
                                                         </li>
                                                     ),
@@ -393,7 +410,10 @@ const AudioPlayer: React.FC<{
                                             }
                                             className="text-ui-xs font-ui-mono border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-black px-4 py-1 transition-all uppercase flex items-center gap-1 cursor-pointer"
                                         >
-                                            <i className="ri-add-line icon-ui-md"></i>
+                                            <Icon
+                                                name="ri-add-line"
+                                                className="icon-ui-md"
+                                            />
                                             {t("ADD_TRACKS")}
                                         </button>
                                     </div>

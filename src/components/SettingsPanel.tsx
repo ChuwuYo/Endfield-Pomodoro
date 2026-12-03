@@ -9,7 +9,7 @@ import { CustomSelect } from "./CustomSelect";
 import { SettingsUpdateSection } from "./SettingsUpdateSection";
 import { useSnackbar } from "./snackbar";
 import { ThemeSelector } from "./ThemeSelector";
-import { Button, Input, Panel } from "./ui";
+import { Button, Icon, Input, Panel } from "./ui";
 
 type SettingsPanelProps = {
     settings: Settings;
@@ -437,10 +437,10 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             </div>
                         </div>
                         <div className="text-ui-sm text-theme-primary font-ui-mono inline-flex items-center gap-1 px-2 py-1 border border-theme-highlight/80 bg-theme-surface/20 w-fit">
-                            <i
-                                className="ri-alarm-warning-line icon-ui-sm"
-                                aria-hidden="true"
-                            ></i>
+                            <Icon
+                                name="ri-alarm-warning-line"
+                                className="icon-ui-sm"
+                            />
                             <span>{t("PLATFORM_NOTICE")}</span>
                         </div>
                         <div className="flex justify-end gap-3 pt-2">
@@ -451,7 +451,10 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                 title={t("RESET_MUSIC_CONFIG")}
                                 aria-label={t("RESET_MUSIC_CONFIG")}
                             >
-                                <i className="ri-refresh-line icon-ui-md"></i>
+                                <Icon
+                                    name="ri-refresh-line"
+                                    className="icon-ui-md"
+                                />
                             </Button>
                             <Button
                                 variant="primary"

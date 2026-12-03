@@ -5,7 +5,7 @@ import { Language } from "../types";
 import { createId } from "../utils/createId";
 import { useTranslation } from "../utils/i18n";
 import { useSnackbar } from "./snackbar";
-import { Button, Input, Panel } from "./ui";
+import { Button, Icon, Input, Panel } from "./ui";
 
 interface TaskManagerProps {
     language: Language;
@@ -170,7 +170,10 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                         <div className="flex h-full min-h-[10rem]">
                             <div className="flex-1 min-h-full flex flex-col items-center justify-center text-theme-dim/50 border-2 border-dashed border-theme-highlight/30 rounded box-border">
                                 <div className="mb-2 opacity-50">
-                                    <i className="ri-flashlight-line icon-ui-display"></i>
+                                    <Icon
+                                        name="ri-flashlight-line"
+                                        className="icon-ui-display"
+                                    />
                                 </div>
                                 <span className="font-ui-mono text-ui-xs tracking-ui-widest uppercase">
                                     {t("NO_TASKS")}
@@ -192,7 +195,10 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                                             aria-label={t("TOGGLE_TASK")}
                                         >
                                             {task.completed && (
-                                                <i className="ri-check-line icon-ui-xs font-bold"></i>
+                                                <Icon
+                                                    name="ri-check-line"
+                                                    className="icon-ui-xs font-bold"
+                                                />
                                             )}
                                         </button>
                                         <span
@@ -208,7 +214,10 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
                                         title={t("DELETE_TASK")}
                                         aria-label={t("DELETE_TASK")}
                                     >
-                                        <i className="ri-close-line icon-ui-lg"></i>
+                                        <Icon
+                                            name="ri-close-line"
+                                            className="icon-ui-lg"
+                                        />
                                     </button>
                                 </div>
                             ))}

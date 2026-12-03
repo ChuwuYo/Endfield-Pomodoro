@@ -1,11 +1,5 @@
 @import "tailwindcss";
 
-@import "@fontsource/jetbrains-mono/latin-400.css";
-@import "@fontsource/jetbrains-mono/latin-700.css";
-@import "@fontsource/rajdhani/latin-500.css";
-@import "@fontsource/rajdhani/latin-600.css";
-@import "@fontsource/rajdhani/latin-700.css";
-
 @theme {
   --font-mono: "JetBrains Mono", var(--font-cjk), monospace;
   --font-sans: "Rajdhani", var(--font-cjk), sans-serif;
@@ -228,7 +222,7 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 /* 纯图标按钮：flex 居中，避免 inline 图标受按钮 line-height strut 影响而视觉偏上 */
-button:has(> i:only-child) {
+button:has(> :is(i, svg):only-child) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -496,4 +490,10 @@ html[data-vt="view"]::view-transition-new(root) {
 [popover].playlist-dropdown:popover-open {
   display: flex;
   flex-direction: column;
+}
+
+html[data-page-hidden="true"] *,
+html[data-page-hidden="true"] *::before,
+html[data-page-hidden="true"] *::after {
+  animation-play-state: paused !important;
 }

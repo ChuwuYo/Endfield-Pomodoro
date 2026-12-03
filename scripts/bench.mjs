@@ -117,6 +117,22 @@ class CDP {
         const list = this.#handlers.get(method) ?? [];
         list.push(handler);
         this.#handlers.set(method, list);
+        return () => {
+            const current = this.#handlers.get(method);
+            if (!current) return;
+            const idx = current.indexOf(handler);
+            if (idx >= 0) current.splice(idx, 1);
+        };
+    }
+
+    once(method, predicate = () => true) {
+        return new Promise((resolve) => {
+            const off = this.on(method, (params, sessionId) => {
+                if (!predicate(params, sessionId)) return;
+                off();
+                resolve({ params, sessionId });
+            });
+        });
     }
 
     close() {
@@ -164,7 +180,28 @@ const launchChrome = async (profileDir) => {
 };
 
 const COLLECTORS = `(() => {
-  const b = (window.__bench = { paints: [], lcp: 0, longTasks: [], frames: [], mutations: 0, markStart: 0, markEnd: 0 });
+  const b = (window.__bench = {
+    paints: [],
+    lcp: 0,
+    longTasks: [],
+    frames: [],
+    mutations: 0,
+    recording: false,
+    markStart: 0,
+    markEnd: 0,
+    startWindow() {
+      b.mutations = 0;
+      b.longTasks.length = 0;
+      b.frames.length = 0;
+      b.markEnd = 0;
+      b.recording = true;
+      b.markStart = performance.now();
+    },
+    endWindow() {
+      b.markEnd = performance.now();
+      b.recording = false;
+    },
+  });
   new PerformanceObserver((l) => {
     for (const e of l.getEntries()) b.paints.push({ name: e.name, t: Math.round(e.startTime) });
   }).observe({ type: "paint", buffered: true });
@@ -172,21 +209,97 @@ const COLLECTORS = `(() => {
     for (const e of l.getEntries()) b.lcp = Math.round(e.startTime);
   }).observe({ type: "largest-contentful-paint", buffered: true });
   new PerformanceObserver((l) => {
+    if (!b.recording) return;
     for (const e of l.getEntries()) b.longTasks.push(Math.round(e.duration));
-  }).observe({ type: "longtask", buffered: true });
+  }).observe({ type: "longtask" });
   // 用 document：此脚本在解析前执行，documentElement 还是 null
   new MutationObserver((records) => {
+    if (!b.recording) return;
     for (const r of records)
       b.mutations += r.type === "childList" ? r.addedNodes.length + r.removedNodes.length : 1;
   }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   let last = performance.now();
   const loop = (now) => {
-    if (b.markStart) b.frames.push(Math.round((now - last) * 10) / 10);
+    if (b.recording) b.frames.push(Math.round((now - last) * 10) / 10);
     last = now;
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 })();`;
+
+const makeSilentWavBase64 = (seconds = 2, sampleRate = 8000) => {
+    const numSamples = seconds * sampleRate;
+    const dataSize = numSamples * 2;
+    const buf = Buffer.alloc(44 + dataSize);
+    buf.write("RIFF", 0);
+    buf.writeUInt32LE(36 + dataSize, 4);
+    buf.write("WAVEfmt ", 8);
+    buf.writeUInt32LE(16, 16);
+    buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(1, 22);
+    buf.writeUInt32LE(sampleRate, 24);
+    buf.writeUInt32LE(sampleRate * 2, 28);
+    buf.writeUInt16LE(2, 32);
+    buf.writeUInt16LE(16, 34);
+    buf.write("data", 36);
+    buf.writeUInt32LE(dataSize, 40);
+    return buf.toString("base64");
+};
+
+const BENCH_PLAYLIST_BODY = Buffer.from(
+    JSON.stringify(
+        Array.from({ length: 120 }, (_, i) => ({
+            id: String(1000 + i),
+            name: `Bench Track ${i + 1}`,
+            artist: "Endfield Audio",
+            url: `https://bench-audio.local/track-${i + 1}.wav`,
+            pic: "",
+            lrc: "",
+        })),
+    ),
+).toString("base64");
+
+const BENCH_WAV_BODY = makeSilentWavBase64();
+
+const installNetworkFixtures = async (cdp, sessionId) => {
+    await cdp.send(
+        "Fetch.enable",
+        {
+            patterns: [
+                { urlPattern: "*api.injahow.cn*" },
+                { urlPattern: "*meting.furwolf.com*" },
+                { urlPattern: "*meting.api.418121.xyz*" },
+                { urlPattern: "*meting.jinghuashang.cn*" },
+                { urlPattern: "*bench-audio.local/*" },
+            ],
+        },
+        sessionId,
+    );
+    cdp.on("Fetch.requestPaused", async (params, sid) => {
+        if (sid !== sessionId) return;
+        const isAudio = params.request.url.includes("bench-audio.local");
+        await cdp
+            .send(
+                "Fetch.fulfillRequest",
+                {
+                    requestId: params.requestId,
+                    responseCode: 200,
+                    responseHeaders: [
+                        {
+                            name: "content-type",
+                            value: isAudio
+                                ? "audio/wav"
+                                : "application/json; charset=utf-8",
+                        },
+                        { name: "access-control-allow-origin", value: "*" },
+                    ],
+                    body: isAudio ? BENCH_WAV_BODY : BENCH_PLAYLIST_BODY,
+                },
+                sessionId,
+            )
+            .catch(() => {});
+    });
+};
 
 const evaluate = async (cdp, sessionId, expression) => {
     const { result, exceptionDetails } = await cdp.send(
@@ -295,6 +408,7 @@ const run = async () => {
         await cdp.send("Page.enable", {}, sessionId);
         await cdp.send("Runtime.enable", {}, sessionId);
         await cdp.send("Performance.enable", {}, sessionId);
+        await installNetworkFixtures(cdp, sessionId);
         await cdp.send(
             "Emulation.setDeviceMetricsOverride",
             {
@@ -316,11 +430,9 @@ const run = async () => {
             sessionId,
         );
 
-        const loaded = new Promise((done) =>
-            cdp.on(
-                "Page.loadEventFired",
-                (_p, sid) => sid === sessionId && done(),
-            ),
+        const loaded = cdp.once(
+            "Page.loadEventFired",
+            (_p, sid) => sid === sessionId,
         );
         await cdp.send(
             "Page.navigate",
@@ -369,18 +481,10 @@ const run = async () => {
             sessionId,
             "performance.timeOrigin",
         );
-        await evaluate(
-            cdp,
-            sessionId,
-            `window.__bench.markStart = performance.now()`,
-        );
+        await evaluate(cdp, sessionId, "window.__bench.startWindow()");
         const before = await metricsOf(cdp, sessionId);
         await new Promise((r) => setTimeout(r, TICK_MS));
-        await evaluate(
-            cdp,
-            sessionId,
-            `window.__bench.markEnd = performance.now()`,
-        );
+        await evaluate(cdp, sessionId, "window.__bench.endWindow()");
         const after = await metricsOf(cdp, sessionId);
         const originAfter = await evaluate(
             cdp,
@@ -411,6 +515,73 @@ const run = async () => {
               };
             })()`,
         );
+
+        const playClicked = await evaluate(
+            cdp,
+            sessionId,
+            `(() => {
+              const btn = document.querySelector('button[aria-label*="play" i], button[aria-label*="播放"], button[aria-label*="再生"], button[aria-label*="재생"]');
+              if (!btn) return false;
+              btn.click();
+              return true;
+            })()`,
+        );
+        await new Promise((r) => setTimeout(r, 400));
+        await evaluate(cdp, sessionId, "window.__bench.startWindow()");
+        const playBefore = await metricsOf(cdp, sessionId);
+        await new Promise((r) => setTimeout(r, 3000));
+        await evaluate(cdp, sessionId, "window.__bench.endWindow()");
+        const playAfter = await metricsOf(cdp, sessionId);
+        const playWindow = await evaluate(
+            cdp,
+            sessionId,
+            `(() => {
+              const b = window.__bench;
+              return {
+                mutations: b.mutations,
+                frames: b.frames.length,
+              };
+            })()`,
+        );
+
+        const measureThemeNodes = async (theme, readySelector) => {
+            await evaluate(
+                cdp,
+                sessionId,
+                `(() => {
+                  const raw = localStorage.getItem("origin_terminal_settings");
+                  const next = raw ? JSON.parse(raw) : {};
+                  next.theme = ${JSON.stringify(theme)};
+                  localStorage.setItem("origin_terminal_settings", JSON.stringify(next));
+                })()`,
+            );
+            const themeLoaded = cdp.once(
+                "Page.loadEventFired",
+                (_p, sid) => sid === sessionId,
+            );
+            await cdp.send("Page.reload", {}, sessionId);
+            await themeLoaded;
+            const deadline = Date.now() + 5000;
+            while (Date.now() < deadline) {
+                const ready = await evaluate(
+                    cdp,
+                    sessionId,
+                    `Boolean(document.querySelector(${JSON.stringify(readySelector)}))`,
+                );
+                if (ready) break;
+                await new Promise((r) => setTimeout(r, 50));
+            }
+            return evaluate(
+                cdp,
+                sessionId,
+                "document.querySelectorAll('*').length",
+            );
+        };
+        const tacticalDomNodes = await measureThemeNodes(
+            "TACTICAL",
+            ".tactical-dot-grid",
+        );
+        const mikuDomNodes = await measureThemeNodes("MIKU", 'img[alt="Miku"]');
 
         const dist = await dirBytes(DIST);
         const precache = await precacheManifest();
@@ -482,6 +653,28 @@ const run = async () => {
                             100,
                     ) / 100,
             },
+            play: {
+                playClicked,
+                scriptMs: Math.round(
+                    (playAfter.ScriptDuration - playBefore.ScriptDuration) *
+                        1000,
+                ),
+                domMutations: playWindow.mutations,
+                perFrameTaskMs:
+                    playWindow.frames > 0
+                        ? Math.round(
+                              (((playAfter.TaskDuration -
+                                  playBefore.TaskDuration) *
+                                  1000) /
+                                  playWindow.frames) *
+                                  100,
+                          ) / 100
+                        : 0,
+            },
+            themes: {
+                tacticalDomNodes,
+                mikuDomNodes,
+            },
             assets: {
                 distKB: Math.round(dist.total / 1024),
                 precacheEntries: precache.entries,
@@ -503,6 +696,15 @@ const run = async () => {
 const RUNS = Number(process.env.BENCH_RUNS ?? 3);
 // 首屏时间即便取中位数也有 ±20%+ 波动（SW 安装与页面加载互相竞争），闸门需要容差
 const TOLERANCE = Number(process.env.BENCH_TOLERANCE ?? 0.25);
+const STRICT_METRICS = new Set([
+    "assets.precacheKB",
+    "assets.precacheEntries",
+    "assets.distKB",
+    "launch.domNodes",
+    "launch.cjkCssLate",
+    "launch.fontRequests",
+]);
+const FORCE_SAVE = process.argv.includes("--force-save");
 
 const runs = [];
 for (let i = 0; i < RUNS; i++) {
@@ -569,16 +771,27 @@ if (cjkCssChunks > 0 && cjkCssLate > 0) {
 
 if (SAVE) {
     await mkdir(join(ROOT, "bench"), { recursive: true });
-    const previous = existsSync(BASELINE)
-        ? JSON.parse(await readFile(BASELINE, "utf8"))
-        : numbers;
+    const previous =
+        !FORCE_SAVE && existsSync(BASELINE)
+            ? JSON.parse(await readFile(BASELINE, "utf8"))
+            : numbers;
     const ratcheted = Object.fromEntries(
         Object.entries(previous).flatMap(([key, value]) =>
             typeof numbers[key] === "number"
-                ? [[key, numbers[key]]]
+                ? [
+                      [
+                          key,
+                          FORCE_SAVE
+                              ? numbers[key]
+                              : Math.min(value, numbers[key]),
+                      ],
+                  ]
                 : [[key, value]],
         ),
     );
+    for (const [key, value] of Object.entries(numbers)) {
+        if (!(key in ratcheted)) ratcheted[key] = value;
+    }
     await writeFile(BASELINE, `${JSON.stringify(ratcheted, null, 4)}\n`);
     console.error(
         `\nratcheted ${Object.keys(ratcheted).length} baselines -> bench/baseline.json`,
@@ -598,7 +811,8 @@ const regressions = [];
 for (const [key, ceiling] of Object.entries(baseline)) {
     const value = numbers[key];
     if (typeof value !== "number") continue;
-    if (value > ceiling * (1 + TOLERANCE)) {
+    const limit = STRICT_METRICS.has(key) ? ceiling : ceiling * (1 + TOLERANCE);
+    if (value > limit) {
         regressions.push({ key, was: ceiling, now: value });
     }
 }

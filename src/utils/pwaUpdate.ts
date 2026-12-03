@@ -1,4 +1,4 @@
-import { isOnDemandFontAsset } from "./pwaRegistration";
+import { isOnDemandAsset } from "./pwaRegistration";
 
 /** 刷新页面。单独抽出来是为了测试能替换（jsdom 里改不了 location.reload） */
 export const reloadPage = (): void => {
@@ -14,8 +14,7 @@ export const isPageCurrentFor = async (scriptURL: string): Promise<boolean> => {
         (el) => new URL(el instanceof HTMLScriptElement ? el.src : el.href),
     )
         .filter(
-            (url) =>
-                url.origin === location.origin && !isOnDemandFontAsset(url),
+            (url) => url.origin === location.origin && !isOnDemandAsset(url),
         )
         .map((url) => url.pathname.replace(/^\//, ""));
     if (assetPaths.length === 0) return false;

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { Icon } from "./ui";
 
 interface Option {
     value: string;
@@ -20,11 +21,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     value,
     options,
     onChange,
-    className = "",
+    className,
     id,
     "aria-labelledby": ariaLabelledBy,
     displayLabel,
 }) => {
+    const resolvedClassName = className ?? "";
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -122,7 +124,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     };
 
     return (
-        <div ref={containerRef} className={`relative ${className}`}>
+        <div ref={containerRef} className={`relative ${resolvedClassName}`}>
             <button
                 type="button"
                 ref={triggerRef}
@@ -159,10 +161,10 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 className="w-full bg-theme-highlight/20 border border-theme-highlight text-theme-text font-ui-mono text-ui-sm leading-ui-none px-4 h-form-control focus:border-theme-primary hover:bg-theme-highlight/10 transition-all duration-300 flex items-center justify-between group cursor-pointer"
             >
                 <span className="truncate">{triggerLabel}</span>
-                <i
-                    className={`ri-arrow-down-s-line icon-ui-lg transition-transform duration-200 flex-shrink-0 ml-2 ${isOpen ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                ></i>
+                <Icon
+                    name="ri-arrow-down-s-line"
+                    className={`icon-ui-lg transition-transform duration-200 flex-shrink-0 ml-2 ${isOpen ? "rotate-180" : ""}`}
+                />
             </button>
 
             {isOpen && (
@@ -193,10 +195,10 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                             <div className="flex items-center justify-between">
                                 <span className="truncate">{option.label}</span>
                                 {option.value === value && (
-                                    <i
-                                        className="ri-check-line icon-ui-md"
-                                        aria-hidden="true"
-                                    ></i>
+                                    <Icon
+                                        name="ri-check-line"
+                                        className="icon-ui-md"
+                                    />
                                 )}
                             </div>
                         </button>

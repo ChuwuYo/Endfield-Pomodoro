@@ -1,6 +1,7 @@
 import React from "react";
 import { useTimerStats } from "../hooks/useSessionStats";
 import { useTranslation } from "../utils/i18n";
+import { Icon } from "./ui";
 
 type FooterStatsProps = {
     footerRef: React.RefObject<HTMLElement | null>;
@@ -75,7 +76,7 @@ const FooterStats: React.FC<FooterStatsProps> = ({ footerRef, t }) => {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 hover:text-theme-primary transition-colors"
                     >
-                        <i className="ri-github-fill"></i>
+                        <Icon name="ri-github-fill" />
                         <span>@ChuwuYo</span>
                     </a>
                 </div>

@@ -14,6 +14,9 @@ const MikuCharacter: React.FC<{ footerHeight: number }> = ({
             <img
                 src={mikuCharImg}
                 alt="Miku"
+                width={222}
+                height={288}
+                decoding="async"
                 className="w-24 h-24 md:w-36 md:h-36 object-contain opacity-90"
                 draggable={false}
             />
@@ -30,6 +33,9 @@ const MikuLogo: React.FC<{ footerHeight: number }> = ({ footerHeight }) => {
             <img
                 src={mikuLogoImg}
                 alt="Miku Logo"
+                width={64}
+                height={64}
+                decoding="async"
                 className="w-10 h-10 md:w-16 md:h-16 opacity-80"
                 draggable={false}
             />

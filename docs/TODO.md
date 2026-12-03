@@ -87,24 +87,24 @@
 
 ### 3.1 恢复 React Compiler 热路径编译
 
-- [ ] [P0] 消除 13 个核心组件/Hook 的 React Compiler 静默 bailout（`Pomodoro`、`MusicPlayer`、`AudioPlayer`、`PlayerInterface`、`Panel`、`Button`、`TerminalUI`、`Checkbox`、`CustomSelect`、`useSessionStats`、`useOnlinePlayer`、`useLocalPlayer`、`useMusicData`）：移除 2 处 `eslint-disable`、将 `try/catch` 存储读取与动态 `import("music-metadata")` 抽为模块顶层函数、解决 Babel 8 箭头参数解构默认值兼容问题，并在 lint/CI 中开启 bailout 诊断。
+- [x] [P0] 消除 13 个核心组件/Hook 的 React Compiler 静默 bailout（`Pomodoro`、`MusicPlayer`、`AudioPlayer`、`PlayerInterface`、`Panel`、`Button`、`TerminalUI`、`Checkbox`、`CustomSelect`、`useSessionStats`、`useOnlinePlayer`、`useLocalPlayer`、`useMusicData`）：移除 2 处 `eslint-disable`、将 `try/catch` 存储读取与动态 `import("music-metadata")` 抽为模块顶层函数、解决 Babel 8 箭头参数解构默认值兼容问题，并在 lint/CI 中开启 bailout 诊断。
 
 ### 3.2 主题注册表懒加载与 `TacticalGrid` 预生成
 
-- [ ] [P1] 将 8 套主题收敛为按需懒加载注册表（`React.lazy`），停止在首屏同步打包并执行未启用主题的 JS/CSS 与初始化逻辑（`src/components/TerminalUI.tsx:4-17`、`src/App.tsx:17`、`src/components/themes/index.ts`）。
-- [ ] [P1] `TacticalGrid` 改为构建期预生成静态等高线 SVG，并将 112 条路径合并为 2 条 `<path>`，去掉全屏 CSS `drop-shadow`（`src/components/themes/tactical/TacticalGrid.tsx:233-284`、`src/components/themes/tactical/tactical.css:15-25`）—— 消除每次切换约 62 ms（4x 限速约 250 ms）的主线程阻塞。
+- [x] [P1] 将 8 套主题收敛为按需懒加载注册表（`React.lazy`），停止在首屏同步打包并执行未启用主题的 JS/CSS 与初始化逻辑（`src/components/TerminalUI.tsx:4-17`、`src/App.tsx:17`、`src/components/themes/index.ts`）。
+- [x] [P1] `TacticalGrid` 改为构建期预生成静态等高线 SVG，并将 112 条路径合并为 2 条 `<path>`，去掉全屏 CSS `drop-shadow`（`src/components/themes/tactical/TacticalGrid.tsx:233-284`、`src/components/themes/tactical/tactical.css:15-25`）—— 消除每次切换约 62 ms（4x 限速约 250 ms）的主线程阻塞。
 
 ### 3.3 隐藏 DOM、预缓存（1.74 MB）与空闲 GPU 瘦身
 
-- [ ] [P1] 在线歌单 `[popover]` 关闭态仅保留空壳容器，展开后再渲染 `<li>` 列表（`src/components/MusicPlayer.tsx:410-489`）—— 消除约 600 个无用首屏节点与播放时 4 次/秒的隐藏列表重渲染。
-- [ ] [P1] 瘦身 1.74 MB Workbox 预缓存与首屏资产：压缩 `MIKU1.webp`（306 KB 压至约 20 KB，补 `width`/`height`/`decoding="async"`）与 3 张 PWA PNG 图标（438 KB）；将 24 个 `music-metadata` 分块（291 KB）与非默认主题资源移出 precache 改运行时 `CacheFirst`；用 34 个内联 SVG（或构建期子集字体）替代 189 KB `remixicon.woff2`（`vite.config.ts:43-71, 211-230`、`src/components/themes/miku/MikuDecorations.tsx:2-19`）。
-- [ ] [P1] 降低空闲 GPU 合成消耗：`IndustrialForeground` 隐藏态停用 `animate-ping-slow`；`NeonGrid` 的 `blur-[70px]` 与 `blur-[100px]` 改零开销 `radial-gradient`；去除 `PlayerInterface` 与 `AudioPlayer` 弹窗的嵌套 `backdrop-blur`；`document.hidden` 时暂停背景 CSS 动画与 `HeaderClock` 定时器（`src/components/themes/industrial/IndustrialForeground.tsx:27-39`、`src/components/themes/neon/NeonGrid.tsx:7, 45`、`src/components/AudioPlayer.tsx:217, 229`、`src/components/HeaderBar.tsx:33-37`）。
-- [ ] [P2] 歌单 `scroll` 捕获监听忽略弹窗内部自身滚动并做 rAF 节流（`passive: true`）；`useFooterHeight` 改读 `entries[0].borderBoxSize` 避免读 `offsetHeight`（`src/components/MusicPlayer.tsx:322-331`、`src/hooks/useFooterHeight.ts:13-22`）。
-- [ ] [P3] 裁剪 `src/index.css:3-7` 绕过插件残留的 5 个 `.woff` 字体（84 KB）；`lcpPreloadPlugin` 改为 `injectTo: "head-prepend"`；移除 `OriginForeground` 与 `Pomodoro` 上的常驻 `will-change: transform`（`vite.config.ts:72-83, 97-156`、`src/components/themes/origin/OriginForeground.tsx:29-36`、`src/components/Pomodoro.tsx:409`）。
+- [x] [P1] 在线歌单 `[popover]` 关闭态仅保留空壳容器，展开后再渲染 `<li>` 列表（`src/components/MusicPlayer.tsx:410-489`）—— 消除约 600 个无用首屏节点与播放时 4 次/秒的隐藏列表重渲染。
+- [x] [P1] 瘦身 1.74 MB Workbox 预缓存与首屏资产：压缩 `MIKU1.webp`（306 KB 压至约 20 KB，补 `width`/`height`/`decoding="async"`）与 3 张 PWA PNG 图标（438 KB）；将 24 个 `music-metadata` 分块（291 KB）与非默认主题资源移出 precache 改运行时 `CacheFirst`；用 34 个内联 SVG（或构建期子集字体）替代 189 KB `remixicon.woff2`（`vite.config.ts:43-71, 211-230`、`src/components/themes/miku/MikuDecorations.tsx:2-19`）。
+- [x] [P1] 降低空闲 GPU 合成消耗：`IndustrialForeground` 隐藏态停用 `animate-ping-slow`；`NeonGrid` 的 `blur-[70px]` 与 `blur-[100px]` 改零开销 `radial-gradient`；去除 `PlayerInterface` 与 `AudioPlayer` 弹窗的嵌套 `backdrop-blur`；`document.hidden` 时暂停背景 CSS 动画与 `HeaderClock` 定时器（`src/components/themes/industrial/IndustrialForeground.tsx:27-39`、`src/components/themes/neon/NeonGrid.tsx:7, 45`、`src/components/AudioPlayer.tsx:217, 229`、`src/components/HeaderBar.tsx:33-37`）。
+- [x] [P2] 歌单 `scroll` 捕获监听忽略弹窗内部自身滚动并做 rAF 节流（`passive: true`）；`useFooterHeight` 改读 `entries[0].borderBoxSize` 避免读 `offsetHeight`（`src/components/MusicPlayer.tsx:322-331`、`src/hooks/useFooterHeight.ts:13-22`）。
+- [x] [P3] 裁剪 `src/index.css:3-7` 绕过插件残留的 5 个 `.woff` 字体（84 KB）；`lcpPreloadPlugin` 改为 `injectTo: "head-prepend"`；移除 `OriginForeground` 与 `Pomodoro` 上的常驻 `will-change: transform`（`vite.config.ts:72-83, 97-156`、`src/components/themes/origin/OriginForeground.tsx:29-36`、`src/components/Pomodoro.tsx:409`）。
 
 ### 3.4 性能基准脚本 `scripts/bench.mjs` 修复
 
-- [ ] [P2] 修复 `bench.mjs` 采集失真：在 `markStart` 清零 `mutations`/`longTasks`/`frames` 并在 `markEnd` 停止记录；通过 CDP 拦截外网 Meting API 使用固定歌单夹具；对 `precacheKB`/`domNodes` 等确定性指标收紧容差；`--save` 改棘轮取小；补充重主题与播放态场景（`scripts/bench.mjs:166-189, 375, 505-601`）。
+- [x] [P2] 修复 `bench.mjs` 采集失真：在 `markStart` 清零 `mutations`/`longTasks`/`frames` 并在 `markEnd` 停止记录；通过 CDP 拦截外网 Meting API 使用固定歌单夹具；对 `precacheKB`/`domNodes` 等确定性指标收紧容差；`--save` 改棘轮取小；补充重主题与播放态场景（`scripts/bench.mjs:166-189, 375, 505-601`）。
 
 ---
 

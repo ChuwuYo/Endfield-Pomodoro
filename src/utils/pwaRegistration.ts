@@ -96,6 +96,16 @@ export const isOnDemandFontAsset = (url: URL): boolean =>
     (/\/(400|700)-[\w-]+\.css$/.test(url.pathname) ||
         /\.woff2$/.test(url.pathname));
 
+/** 所有按需运行时缓存资源（字体 + 非默认主题 + 音频元数据解析） */
+export const isOnDemandAsset = (url: URL): boolean =>
+    isOnDemandFontAsset(url) ||
+    (url.pathname.startsWith("/assets/") &&
+        (/\/on-demand-(audio|theme)-/.test(url.pathname) ||
+            /\/(origin|abyssal|neon|matrix|tactical|azure|miku)-[\w-]+\.css$/.test(
+                url.pathname,
+            ) ||
+            /\/(MIKU1-[\w-]+\.webp|MIKULogo-[\w-]+\.svg)$/.test(url.pathname)));
+
 /**
  * 首次安装时页面尚未受 SW 控制：SW 接管后重新请求一次已加载的按需字体资源，
  * 使其经过 SW 写入运行时缓存。页面已受控时不做任何事。
@@ -120,7 +130,7 @@ export const warmOnDemandFontCacheOnFirstControl = (): void => {
             .filter(
                 (url) =>
                     url.origin === window.location.origin &&
-                    isOnDemandFontAsset(url),
+                    isOnDemandAsset(url),
             );
         for (const url of urls) {
             fetch(url).catch(() => undefined);

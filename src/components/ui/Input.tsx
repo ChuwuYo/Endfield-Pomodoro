@@ -1,4 +1,5 @@
 import React from "react";
+import { Icon } from "./Icon";
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
     /** 自定义增减按钮不进 tab 序：spinbutton 中文本框应是唯一可聚焦部件（MDN） */
@@ -46,7 +47,10 @@ export const Input: React.FC<InputProps> = ({
                         onClick={() => onStep(-1)}
                         className="w-7 flex items-center justify-center text-theme-dim transition-colors duration-150 hover:text-theme-primary hover:bg-theme-highlight/10 active:text-theme-primary disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-theme-dim cursor-pointer"
                     >
-                        <i className="ri-arrow-down-s-fill icon-ui-sm"></i>
+                        <Icon
+                            name="ri-arrow-down-s-fill"
+                            className="icon-ui-sm"
+                        />
                     </button>
                     <button
                         type="button"
@@ -55,7 +59,10 @@ export const Input: React.FC<InputProps> = ({
                         onClick={() => onStep(1)}
                         className="w-7 flex items-center justify-center text-theme-dim transition-colors duration-150 hover:text-theme-primary hover:bg-theme-highlight/10 active:text-theme-primary border-l border-theme-highlight/20 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-theme-dim cursor-pointer"
                     >
-                        <i className="ri-arrow-up-s-fill icon-ui-sm"></i>
+                        <Icon
+                            name="ri-arrow-up-s-fill"
+                            className="icon-ui-sm"
+                        />
                     </button>
                 </div>
             )}

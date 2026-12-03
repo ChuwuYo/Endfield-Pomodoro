@@ -14,9 +14,12 @@ import FooterStats from "./components/FooterStats";
 import HeaderBar from "./components/HeaderBar";
 import { PWAPrompt } from "./components/PWAPrompt";
 import { SnackbarProvider, useSnackbar } from "./components/snackbar";
-import { BackgroundLayer, ForegroundLayer } from "./components/TerminalUI";
-import { MikuDecorations } from "./components/themes";
-import { Button, Panel } from "./components/ui";
+import {
+    BackgroundLayer,
+    DecorationLayer,
+    ForegroundLayer,
+} from "./components/TerminalUI";
+import { Button, Icon, Panel } from "./components/ui";
 import { defaultMusicConfig } from "./config/musicConfig";
 import { DEFAULT_THEME } from "./config/themes";
 import {
@@ -271,6 +274,22 @@ const App: React.FC = () => {
         };
     }, []);
 
+    useEffect(() => {
+        const syncHidden = () => {
+            if (document.hidden) {
+                document.documentElement.dataset.pageHidden = "true";
+            } else {
+                delete document.documentElement.dataset.pageHidden;
+            }
+        };
+        syncHidden();
+        document.addEventListener("visibilitychange", syncHidden);
+        return () => {
+            document.removeEventListener("visibilitychange", syncHidden);
+            delete document.documentElement.dataset.pageHidden;
+        };
+    }, []);
+
     return (
         <SnackbarProvider language={settings.language}>
             <DocumentTitleSync language={settings.language} />
@@ -282,12 +301,10 @@ const App: React.FC = () => {
             <div className="h-[100dvh] bg-theme-base text-theme-text font-ui-sans selection:bg-theme-primary selection:text-theme-base flex flex-col overflow-hidden transition-colors duration-500 relative cursor-default">
                 <BackgroundLayer theme={settings.theme} />
 
-                {settings.theme === ThemePreset.MIKU && (
-                    <MikuDecorations
-                        theme={settings.theme}
-                        footerHeight={footerHeight}
-                    />
-                )}
+                <DecorationLayer
+                    theme={settings.theme}
+                    footerHeight={footerHeight}
+                />
 
                 <ForegroundLayer theme={settings.theme} />
 
@@ -315,9 +332,9 @@ const App: React.FC = () => {
                                         className="p-6 md:p-8 bg-theme-surface/80 mt-2"
                                     >
                                         <div className="flex flex-col items-center justify-center gap-4 py-12 text-center font-ui-mono">
-                                            <i
-                                                className="ri-error-warning-line icon-ui-display text-theme-primary"
-                                                aria-hidden="true"
+                                            <Icon
+                                                name="ri-error-warning-line"
+                                                className="icon-ui-display text-theme-primary"
                                             />
                                             <p className="text-ui-sm text-theme-text">
                                                 {t("SETTINGS_LOAD_FAILED")}

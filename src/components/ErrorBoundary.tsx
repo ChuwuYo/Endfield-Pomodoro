@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { translations } from "../utils/i18n";
 import { resolveFallbackLanguage } from "../utils/resolveFallbackLanguage";
 import { Button } from "./ui/Button";
+import { Icon } from "./ui/Icon";
 
 type ErrorBoundaryProps = {
     children: React.ReactNode;
@@ -32,9 +33,9 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({ onReload }) => {
             aria-live="assertive"
         >
             <div className="flex flex-col items-center gap-2 max-w-md">
-                <i
-                    className="ri-error-warning-line icon-ui-display text-theme-primary"
-                    aria-hidden="true"
+                <Icon
+                    name="ri-error-warning-line"
+                    className="icon-ui-display text-theme-primary"
                 />
                 <h1 className="text-ui-xl font-ui-mono font-bold tracking-ui-wider uppercase">
                     {t.ERROR_BOUNDARY_TITLE}

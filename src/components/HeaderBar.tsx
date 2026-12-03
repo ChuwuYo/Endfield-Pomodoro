@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View } from "../types";
 import { useTranslation } from "../utils/i18n";
-import { Button } from "./ui";
+import { Button, Icon } from "./ui";
 
 type HeaderBarProps = {
     currentView: View;
@@ -32,8 +32,26 @@ const HeaderClock: React.FC = () => {
 
     useEffect(() => {
         if (!isMdUp) return;
-        const timer = window.setInterval(() => setNow(new Date()), 1000);
-        return () => window.clearInterval(timer);
+        let timer: number | undefined;
+        const syncTimer = () => {
+            if (document.hidden) {
+                if (timer !== undefined) {
+                    window.clearInterval(timer);
+                    timer = undefined;
+                }
+                return;
+            }
+            setNow(new Date());
+            if (timer === undefined) {
+                timer = window.setInterval(() => setNow(new Date()), 1000);
+            }
+        };
+        syncTimer();
+        document.addEventListener("visibilitychange", syncTimer);
+        return () => {
+            document.removeEventListener("visibilitychange", syncTimer);
+            if (timer !== undefined) window.clearInterval(timer);
+        };
     }, [isMdUp]);
 
     if (!isMdUp) return null;
@@ -122,10 +140,16 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                             aria-label={t("DASHBOARD")}
                         >
                             <span className="md:hidden" aria-hidden="true">
-                                <i className="ri-dashboard-line icon-ui-lg font-normal"></i>
+                                <Icon
+                                    name="ri-dashboard-line"
+                                    className="icon-ui-lg font-normal"
+                                />
                             </span>
                             <span className="hidden md:flex items-center gap-1">
-                                <i className="ri-dashboard-line icon-ui-lg leading-none font-normal"></i>
+                                <Icon
+                                    name="ri-dashboard-line"
+                                    className="icon-ui-lg leading-none font-normal"
+                                />
                                 <span className="leading-ui-none">
                                     {t("DASHBOARD")}
                                 </span>
@@ -143,10 +167,16 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                             aria-label={t("SYSTEM_CONFIG")}
                         >
                             <span className="md:hidden" aria-hidden="true">
-                                <i className="ri-settings-3-line icon-ui-lg font-normal"></i>
+                                <Icon
+                                    name="ri-settings-3-line"
+                                    className="icon-ui-lg font-normal"
+                                />
                             </span>
                             <span className="hidden md:flex items-center gap-1">
-                                <i className="ri-settings-3-line icon-ui-lg leading-none font-normal"></i>
+                                <Icon
+                                    name="ri-settings-3-line"
+                                    className="icon-ui-lg leading-none font-normal"
+                                />
                                 <span className="leading-ui-none">
                                     {t("SYSTEM_CONFIG")}
                                 </span>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { SECONDS_PER_MINUTE } from "../constants";
 import { Language, PlayMode } from "../types";
 import { useTranslation } from "../utils/i18n";
+import { Icon } from "./ui";
 
 export interface PlayerInterfaceProps {
     isPlaying: boolean;
@@ -48,7 +49,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     currentIndex,
     playMode,
     language,
-    isLoading = false,
+    isLoading: rawIsLoading,
     onPlayPause,
     onNext,
     onPrev,
@@ -56,9 +57,11 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     onVolumeChange,
     onModeToggle,
     onPlaylistToggle,
-    playlistOpen = false,
+    playlistOpen,
     playlistPanelId,
 }) => {
+    const isLoading = rawIsLoading ?? false;
+    const resolvedPlaylistOpen = playlistOpen ?? false;
     const t = useTranslation(language);
     const isDraggingRef = useRef(false);
     const isVolumeDraggingRef = useRef(false);
@@ -392,7 +395,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                             </div>
 
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                <div className="flex items-center gap-2 px-2 bg-black/60 backdrop-blur-sm rounded">
+                                <div className="flex items-center gap-2 px-2 bg-black/75 rounded">
                                     <span
                                         className="text-ui-micro md:text-ui-xs font-ui-mono text-white font-bold"
                                         style={{
@@ -429,10 +432,10 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         className="p-1.5 border border-theme-dim text-theme-dim hover:text-theme-primary hover:border-theme-primary transition-colors rounded-sm cursor-pointer"
                         title={t("PLAYLIST_BUTTON")}
                         aria-label={t("PLAYLIST_BUTTON")}
-                        aria-expanded={playlistOpen}
+                        aria-expanded={resolvedPlaylistOpen}
                         aria-controls={playlistPanelId}
                     >
-                        <i className="ri-play-list-line icon-ui-md"></i>
+                        <Icon name="ri-play-list-line" className="icon-ui-md" />
                     </button>
 
                     <button
@@ -448,11 +451,20 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         aria-label={t("TOGGLE_MODE")}
                     >
                         {playMode === PlayMode.SEQUENCE ? (
-                            <i className="ri-repeat-line icon-ui-md"></i>
+                            <Icon
+                                name="ri-repeat-line"
+                                className="icon-ui-md"
+                            />
                         ) : playMode === PlayMode.LOOP ? (
-                            <i className="ri-repeat-one-line icon-ui-md"></i>
+                            <Icon
+                                name="ri-repeat-one-line"
+                                className="icon-ui-md"
+                            />
                         ) : (
-                            <i className="ri-shuffle-line icon-ui-md"></i>
+                            <Icon
+                                name="ri-shuffle-line"
+                                className="icon-ui-md"
+                            />
                         )}
                     </button>
                 </div>
@@ -466,7 +478,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                     title={t("PREVIOUS_TRACK_TOOLTIP")}
                     aria-label={t("PREVIOUS_TRACK_TOOLTIP")}
                 >
-                    <i className="ri-skip-back-line icon-ui-xl"></i>
+                    <Icon name="ri-skip-back-line" className="icon-ui-xl" />
                 </button>
 
                 <button
@@ -477,9 +489,9 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                     aria-label={t("PLAY_PAUSE")}
                 >
                     {isPlaying ? (
-                        <i className="ri-pause-line icon-ui-2xl"></i>
+                        <Icon name="ri-pause-line" className="icon-ui-2xl" />
                     ) : (
-                        <i className="ri-play-fill icon-ui-2xl"></i>
+                        <Icon name="ri-play-fill" className="icon-ui-2xl" />
                     )}
                 </button>
 
@@ -490,17 +502,16 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                     title={t("NEXT_TRACK")}
                     aria-label={t("NEXT_TRACK")}
                 >
-                    <i className="ri-skip-forward-line icon-ui-xl"></i>
+                    <Icon name="ri-skip-forward-line" className="icon-ui-xl" />
                 </button>
 
                 <div className="flex-1 h-9 flex items-center gap-2 px-2 border border-theme-highlight/30 rounded-sm bg-black/10">
-                    <i
-                        className={`${displayVolume === 0 ? "ri-volume-mute-line" : "ri-volume-up-line"} icon-ui-md text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors`}
-                        role="button"
+                    <button
+                        type="button"
+                        className="bg-transparent border-0 p-0 inline-flex items-center text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors"
                         aria-label={
                             displayVolume === 0 ? t("UNMUTE") : t("MUTE")
                         }
-                        tabIndex={0}
                         onClick={() => {
                             if (displayVolume === 0) {
                                 onVolumeChange(
@@ -511,7 +522,16 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                                 onVolumeChange(0);
                             }
                         }}
-                    ></i>
+                    >
+                        <Icon
+                            name={
+                                displayVolume === 0
+                                    ? "ri-volume-mute-line"
+                                    : "ri-volume-up-line"
+                            }
+                            className="icon-ui-md"
+                        />
+                    </button>
                     <div
                         role="slider"
                         tabIndex={0}
@@ -544,7 +564,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         ></div>
                         <div
                             aria-hidden="true"
-                            className={`absolute -top-7 px-1.5 py-0.5 rounded-sm border border-theme-highlight/50 bg-black/60 backdrop-blur-sm text-ui-3xs font-ui-mono text-white font-bold whitespace-nowrap pointer-events-none transition-opacity ${dragVolume !== null ? "opacity-100" : "opacity-0"}`}
+                            className={`absolute -top-7 px-1.5 py-0.5 rounded-sm border border-theme-highlight/50 bg-black/75 text-ui-3xs font-ui-mono text-white font-bold whitespace-nowrap pointer-events-none transition-opacity ${dragVolume !== null ? "opacity-100" : "opacity-0"}`}
                             style={{
                                 left: `${displayVolume * 100}%`,
                                 transform: "translateX(-50%)",

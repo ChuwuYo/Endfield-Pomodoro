@@ -1,3 +1,4 @@
+import { Icon, type IconName } from "../ui";
 import type { SnackbarAction, SnackbarTone } from "./snackbarTypes";
 
 type SnackbarItemProps = {
@@ -10,7 +11,7 @@ type SnackbarItemProps = {
     onDismiss: () => void;
 };
 
-const toneIcon: Record<SnackbarTone, string> = {
+const toneIcon: Record<SnackbarTone, IconName> = {
     info: "ri-information-line",
     success: "ri-check-line",
     warning: "ri-alert-line",
@@ -52,9 +53,9 @@ export function SnackbarItem({
             {...a11y}
         >
             <div className="flex items-start gap-3">
-                <i
-                    className={`${toneIcon[tone]} icon-ui-lg ${toneIconClass[tone]} flex-shrink-0 mt-0.5`}
-                    aria-hidden="true"
+                <Icon
+                    name={toneIcon[tone]}
+                    className={`icon-ui-lg ${toneIconClass[tone]} flex-shrink-0 mt-0.5`}
                 />
                 <div className="flex-grow min-w-0 space-y-2">
                     <p className="text-theme-text font-ui-mono text-ui-xs font-bold">
@@ -77,7 +78,10 @@ export function SnackbarItem({
                     aria-label={dismissLabel}
                     title={dismissLabel}
                 >
-                    <i className="ri-close-line icon-ui-lg text-theme-text/60 group-hover:text-theme-text" />
+                    <Icon
+                        name="ri-close-line"
+                        className="icon-ui-lg text-theme-text/60 group-hover:text-theme-text"
+                    />
                 </button>
             </div>
         </div>

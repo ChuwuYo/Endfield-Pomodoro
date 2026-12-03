@@ -22,6 +22,7 @@ import {
 import { isPlaylistPopoverMountReady } from "../utils/playlistPopoverMount";
 import { shouldRestoreFocusAfterPopoverClose } from "../utils/popoverFocus";
 import PlayerInterface from "./PlayerInterface";
+import { Icon } from "./ui";
 
 interface MusicPlayerProps {
     config: MusicConfig;
@@ -36,12 +37,29 @@ const supportsPopoverApi = () =>
 const getTrackOverrideKey = (track: MusicTrack, index: number): string =>
     track.url || (track.id ? `id:${track.id}` : `idx:${index}`);
 
+const runWithAbortSignal = async <T,>(
+    controller: AbortController,
+    externalSignal: AbortSignal | undefined,
+    task: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+    const onExternalAbort = () => controller.abort();
+    externalSignal?.addEventListener("abort", onExternalAbort, {
+        once: true,
+    });
+    try {
+        return await task(controller.signal);
+    } finally {
+        externalSignal?.removeEventListener("abort", onExternalAbort);
+    }
+};
+
 const MusicPlayer: React.FC<MusicPlayerProps> = ({
     config,
     language,
-    enabled = true,
+    enabled,
     onPlayingChange,
 }) => {
+    const resolvedEnabled = enabled ?? true;
     const t = useTranslation(language);
     const playlistPanelId = useId();
 
@@ -125,48 +143,46 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
             }
             const controller = new AbortController();
             trackFixAbortRef.current = controller;
-            const onExternalAbort = () => controller.abort();
-            externalSignal?.addEventListener("abort", onExternalAbort, {
-                once: true,
-            });
 
-            try {
-                const track = metingData[index];
-                if (!track) return null;
+            return runWithAbortSignal(
+                controller,
+                externalSignal,
+                async (signal) => {
+                    const track = metingData[index];
+                    if (!track) return null;
 
-                if (!track.id) {
+                    if (!track.id) {
+                        return registerTrackFixFailure();
+                    }
+
+                    const newUrl = await fetchTrackUrl(track.id, signal);
+
+                    if (signal.aborted) return null;
+
+                    if (newUrl) {
+                        errorCountRef.current = 0;
+                        const key = getTrackOverrideKey(track, index);
+                        setUrlOverrides((prev) => ({
+                            ...prev,
+                            [key]: newUrl,
+                        }));
+                        return newUrl;
+                    }
+
+                    console.warn(
+                        `[MusicPlayer] Track fallback failed for: ${track.name}`,
+                    );
+
                     return registerTrackFixFailure();
-                }
-
-                const newUrl = await fetchTrackUrl(track.id, controller.signal);
-
-                if (controller.signal.aborted) return null;
-
-                if (newUrl) {
-                    errorCountRef.current = 0;
-                    const key = getTrackOverrideKey(track, index);
-                    setUrlOverrides((prev) => ({
-                        ...prev,
-                        [key]: newUrl,
-                    }));
-                    return newUrl;
-                }
-
-                console.warn(
-                    `[MusicPlayer] Track fallback failed for: ${track.name}`,
-                );
-
-                return registerTrackFixFailure();
-            } finally {
-                externalSignal?.removeEventListener("abort", onExternalAbort);
-            }
+                },
+            );
         },
         [metingData, fetchTrackUrl, registerTrackFixFailure],
     );
 
     const player = useOnlinePlayer(
         playlist,
-        enabled && !dataLoading,
+        resolvedEnabled && !dataLoading,
         handleTrackFix,
         handleTrackPlayable,
     );
@@ -183,7 +199,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
             return;
         }
         if (
-            enabled &&
+            resolvedEnabled &&
             !dataLoading &&
             metingData.length > 0 &&
             resumeAfterDowngradeFromRef.current !== null &&
@@ -192,11 +208,11 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
             resumeAfterDowngradeFromRef.current = null;
             playOnline();
         }
-    }, [enabled, dataLoading, dataError, metingData, playOnline]);
+    }, [resolvedEnabled, dataLoading, dataError, metingData, playOnline]);
 
     const mediaSessionSong = player.currentSong;
     useMediaSession({
-        enabled: enabled && !dataLoading && !dataError,
+        enabled: resolvedEnabled && !dataLoading && !dataError,
         track: mediaSessionSong
             ? {
                   title: mediaSessionSong.name,
@@ -363,15 +379,36 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         } else {
             applyPlaylistPlacement();
         }
-        const onReposition = () => {
-            applyPlaylistPlacement();
-            popoverRef.current?.classList.add(PLAYLIST_POSITIONED_CLASS);
+        let rafId: number | null = null;
+        const scheduleReposition = () => {
+            if (rafId != null) return;
+            rafId = requestAnimationFrame(() => {
+                rafId = null;
+                applyPlaylistPlacement();
+                popoverRef.current?.classList.add(PLAYLIST_POSITIONED_CLASS);
+            });
         };
-        window.addEventListener("resize", onReposition);
-        window.addEventListener("scroll", onReposition, true);
+        const onScroll = (event: Event) => {
+            const target = event.target;
+            if (
+                target instanceof Node &&
+                popoverRef.current?.contains(target)
+            ) {
+                return;
+            }
+            scheduleReposition();
+        };
+        window.addEventListener("resize", scheduleReposition, {
+            passive: true,
+        });
+        window.addEventListener("scroll", onScroll, {
+            capture: true,
+            passive: true,
+        });
         return () => {
-            window.removeEventListener("resize", onReposition);
-            window.removeEventListener("scroll", onReposition, true);
+            if (rafId != null) cancelAnimationFrame(rafId);
+            window.removeEventListener("resize", scheduleReposition);
+            window.removeEventListener("scroll", onScroll, { capture: true });
         };
     }, [
         isListOpen,
@@ -408,9 +445,14 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
             dataError === MusicDataError.PLAYLIST_UNAVAILABLE;
         return (
             <div className="flex flex-col items-center justify-center h-full text-red-500">
-                <i
-                    className={`${isPlaylistProblem ? "ri-play-list-line" : "ri-error-warning-line"} icon-ui-xl mb-1`}
-                ></i>
+                <Icon
+                    name={
+                        isPlaylistProblem
+                            ? "ri-play-list-line"
+                            : "ri-error-warning-line"
+                    }
+                    className="icon-ui-xl mb-1"
+                />
                 <div className="text-ui-xs font-ui-mono">
                     {t(
                         isPlaylistProblem
@@ -425,13 +467,13 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     if (!player.currentSong) {
         return (
             <div className="flex flex-col items-center justify-center h-full text-theme-dim">
-                <i className="ri-disc-line icon-ui-xl mb-1"></i>
+                <Icon name="ri-disc-line" className="icon-ui-xl mb-1" />
                 <div className="text-ui-xs font-ui-mono">{t("NO_TRACK")}</div>
             </div>
         );
     }
 
-    const playlistPanel = (
+    const playlistPanel = isListOpen ? (
         <>
             <div className="playlist-dropdown__header">
                 <span>
@@ -444,7 +486,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     aria-label={t("CLOSE_PLAYLIST")}
                     title={t("CLOSE_PLAYLIST")}
                 >
-                    <i className="ri-close-line"></i>
+                    <Icon name="ri-close-line" />
                 </button>
             </div>
             <ul
@@ -487,14 +529,17 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                 {song.artist}
                             </span>
                             {index === player.currentIndex && (
-                                <i className="ri-volume-up-line ml-2 animate-pulse"></i>
+                                <Icon
+                                    name="ri-volume-up-line"
+                                    className="ml-2 animate-pulse"
+                                />
                             )}
                         </button>
                     </li>
                 ))}
             </ul>
         </>
-    );
+    ) : null;
 
     return (
         <div ref={rootRef} className="flex flex-col h-full w-full relative">
@@ -529,7 +574,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     popover="auto"
                     className="playlist-dropdown"
                 >
-                    {playlistPanel}
+                    {isListOpen ? playlistPanel : null}
                 </div>
             ) : (
                 isListOpen && (

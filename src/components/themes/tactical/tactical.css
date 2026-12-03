@@ -14,14 +14,12 @@ html[data-theme="TACTICAL"] .tactical-contours {
 
 html[data-theme="TACTICAL"] .tactical-contours--line {
     stroke-width: 1;
-    opacity: 0.1;
-    filter: drop-shadow(0 0 2px var(--color-primary));
+    opacity: 0.13;
 }
 
 html[data-theme="TACTICAL"] .tactical-contours--index {
     stroke-width: 1.6;
-    opacity: 0.22;
-    filter: drop-shadow(0 0 3px var(--color-primary));
+    opacity: 0.26;
 }
 
 html[data-theme="TACTICAL"] .tactical-contour-veil {

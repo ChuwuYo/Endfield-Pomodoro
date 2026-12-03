@@ -17,6 +17,27 @@ import { useSnackbar } from "./snackbar";
 
 const PWA_UPDATED_SNACKBAR_ID = "pwa-updated";
 
+const registerControllerChangeFallback = (onFire: () => void): (() => void) => {
+    let timerId = 0;
+    const handle = () => {
+        clearTimeout(timerId);
+        navigator.serviceWorker?.removeEventListener?.(
+            "controllerchange",
+            handle,
+        );
+        onFire();
+    };
+    timerId = window.setTimeout(handle, SW_ACTIVATION_RELOAD_FALLBACK_MS);
+    navigator.serviceWorker?.addEventListener?.("controllerchange", handle);
+    return () => {
+        clearTimeout(timerId);
+        navigator.serviceWorker?.removeEventListener?.(
+            "controllerchange",
+            handle,
+        );
+    };
+};
+
 /**
  * prompt 模式：新版 SW 安装后等待，旧版继续服务当前页面。
  * - 页面已是新版（打开时拿到了新 HTML）：直接激活，不刷新
@@ -53,34 +74,17 @@ export function PWAPrompt() {
             if (waiting && (await isPageCurrentFor(waiting.scriptURL))) {
                 activationRequestedRef.current = true;
                 silentResetCleanupRef.current?.();
-                const resetFlag = () => {
+                const cleanup = registerControllerChangeFallback(() => {
                     silentResetCleanupRef.current = null;
-                    clearTimeout(fallbackTimer);
-                    navigator.serviceWorker?.removeEventListener?.(
-                        "controllerchange",
-                        resetFlag,
-                    );
                     queueMicrotask(() => {
                         activationRequestedRef.current = false;
                     });
-                };
-                const fallbackTimer = window.setTimeout(
-                    resetFlag,
-                    SW_ACTIVATION_RELOAD_FALLBACK_MS,
-                );
-                navigator.serviceWorker?.addEventListener?.(
-                    "controllerchange",
-                    resetFlag,
-                );
-                silentResetCleanupRef.current = () => {
-                    clearTimeout(fallbackTimer);
-                    navigator.serviceWorker?.removeEventListener?.(
-                        "controllerchange",
-                        resetFlag,
-                    );
-                };
+                });
+                silentResetCleanupRef.current = cleanup;
                 void updateServiceWorker(true).catch(() => {
-                    resetFlag();
+                    cleanup();
+                    silentResetCleanupRef.current = null;
+                    activationRequestedRef.current = false;
                 });
                 return;
             }
@@ -118,22 +122,7 @@ export function PWAPrompt() {
         activationRequestedRef.current = true;
         // workbox 的 controlling 事件在本次会话首次安装后不带 isUpdate，不会触发 onNeedReload；
         // controllerchange 没有到达时按超时兜底刷新
-        const reloadOnce = () => {
-            clearTimeout(fallbackId);
-            navigator.serviceWorker.removeEventListener(
-                "controllerchange",
-                reloadOnce,
-            );
-            reloadPage();
-        };
-        const fallbackId = window.setTimeout(
-            reloadOnce,
-            SW_ACTIVATION_RELOAD_FALLBACK_MS,
-        );
-        navigator.serviceWorker.addEventListener(
-            "controllerchange",
-            reloadOnce,
-        );
+        registerControllerChangeFallback(reloadPage);
         void updateServiceWorker(true);
     });
 

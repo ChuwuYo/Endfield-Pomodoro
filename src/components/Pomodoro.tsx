@@ -22,7 +22,7 @@ import {
     recordWorkSessionComplete,
     resetSessionStats,
 } from "../utils/timerStore";
-import { Button, Panel } from "./ui";
+import { Button, Icon, Panel } from "./ui";
 
 interface PomodoroProps {
     settings: Settings;
@@ -426,7 +426,10 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
                             onClick={resetSessionStats}
                             title={t("RESET_SESSIONS")}
                         >
-                            <i className="ri-refresh-line icon-ui-lg"></i>
+                            <Icon
+                                name="ri-refresh-line"
+                                className="icon-ui-lg"
+                            />
                         </Button>
                         <div className="text-right">
                             <span className="text-ui-micro text-theme-dim tracking-ui-widest uppercase mb-1 block">
@@ -516,7 +519,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
 
                         <div className="absolute inset-0 flex flex-col items-center justify-center z-10 select-none">
                             <span
-                                className={`text-ui-display md:text-ui-display-xl font-ui-mono font-bold text-theme-text drop-shadow-2xl tabular-nums transition-transform will-change-transform`}
+                                className="text-ui-display md:text-ui-display-xl font-ui-mono font-bold text-theme-text drop-shadow-2xl tabular-nums transition-transform"
                                 style={{
                                     transform: isActive
                                         ? "scale(1.05)"
@@ -571,7 +574,7 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
                         title={t("RESET_TIMER")}
                         aria-label={t("RESET_TIMER")}
                     >
-                        <i className="ri-restart-line icon-ui-2xl"></i>
+                        <Icon name="ri-restart-line" className="icon-ui-2xl" />
                     </Button>
                     <Button
                         onClick={() => handleComplete({ natural: false })}
@@ -580,7 +583,10 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
                         title={t("SKIP_TIMER")}
                         aria-label={t("SKIP_TIMER")}
                     >
-                        <i className="ri-skip-forward-line icon-ui-2xl"></i>
+                        <Icon
+                            name="ri-skip-forward-line"
+                            className="icon-ui-2xl"
+                        />
                     </Button>
                 </div>
             </div>

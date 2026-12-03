@@ -5,7 +5,9 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-    ({ children, variant = "primary", className = "", ...props }, ref) => {
+    ({ children, variant, className, ...props }, ref) => {
+        const resolvedVariant = variant ?? "primary";
+        const resolvedClassName = className ?? "";
         const baseStyle =
             "font-ui-mono uppercase tracking-ui-wider text-ui-sm leading-ui-none px-3 md:px-6 min-h-form-control transition-all duration-200 inline-flex items-center justify-center gap-2 relative group disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer overflow-hidden whitespace-nowrap active:scale-95";
 
@@ -21,7 +23,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         return (
             <button
                 ref={ref}
-                className={`ef-btn ef-btn--${variant} ${baseStyle} ${variants[variant]} ${className}`}
+                className={`ef-btn ef-btn--${resolvedVariant} ${baseStyle} ${variants[resolvedVariant]} ${resolvedClassName}`}
                 {...props}
             >
                 <span className="relative z-10 flex items-center gap-2">

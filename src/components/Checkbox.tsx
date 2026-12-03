@@ -1,4 +1,5 @@
 import React from "react";
+import { Icon } from "./ui";
 
 interface CheckboxProps {
     checked: boolean;
@@ -11,15 +12,16 @@ export const Checkbox: React.FC<CheckboxProps> = ({
     checked,
     onChange,
     label,
-    className = "",
+    className,
 }) => {
+    const resolvedClassName = className ?? "";
     return (
         <label
             className={`
         checkbox-endfield clip-path-slant-sm
         relative flex items-center gap-3 cursor-pointer group 
         px-4 py-3 
-        ${className}
+        ${resolvedClassName}
       `}
         >
             <input
@@ -40,8 +42,9 @@ export const Checkbox: React.FC<CheckboxProps> = ({
           }
         `}
             >
-                <i
-                    className="ri-check-line icon-ui-xs font-bold text-theme-base transition-all duration-150"
+                <Icon
+                    name="ri-check-line"
+                    className="icon-ui-xs font-bold text-theme-base transition-all duration-150"
                     style={{
                         opacity: checked ? 1 : 0,
                         transform: checked ? "scale(1)" : "scale(0.5)",
