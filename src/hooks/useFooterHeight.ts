@@ -31,7 +31,7 @@ export const useFooterHeight = () => {
             const entry = entries[0];
             if (!entry) return;
             const height =
-                entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+                entry.borderBoxSize?.[0]?.blockSize ?? footer.offsetHeight;
             applyHeight(height);
         });
         observer.observe(footer, { box: "border-box" });

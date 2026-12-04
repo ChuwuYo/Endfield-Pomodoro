@@ -26,7 +26,7 @@ export type PlaceAnchoredPopoverOptions = {
 };
 
 /**
- * 锚点定位：下方能放下 minHeight 才向下开，否则翻到上方；
+ * 锚点定位：下方能放下 minHeight（或上下都放不下但下方空间更大）时向下开，否则翻到上方；
  * max-height 限制在真实可用视口内，由面板内部滚动。
  * 纯函数：传入的 options 已是最终 CSS px（含 scale）。
  */

@@ -71,6 +71,7 @@ const raceAbort = <T>(
     isTimedOut: () => boolean,
 ): Promise<T> => {
     if (signal.aborted) {
+        promise.catch(() => undefined);
         return Promise.reject(
             isTimedOut()
                 ? new TimeoutError()
@@ -132,7 +133,13 @@ export const fetchJsonWithTimeout = async <T = unknown>(
             signal: requestController.signal,
         });
         if (!response.ok) {
+            requestController.abort();
             throw new HttpError(response.status);
+        }
+        if (requestController.signal.aborted) {
+            throw timedOut
+                ? new TimeoutError()
+                : new DOMException("The operation was aborted.", "AbortError");
         }
         return await raceAbort(
             response.json() as Promise<T>,

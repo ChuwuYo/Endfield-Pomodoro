@@ -53,9 +53,19 @@ export class AudioEngine {
     private lastTime = 0;
     private pendingResumeTime: number | null = null;
     private awaitingNetworkUrl: string | null = null;
+    private internalPauseDepth = 0;
     private callbacks: AudioEngineCallbacks = {};
     private listeners = new Set<() => void>();
     private snapshot: AudioEngineSnapshot;
+
+    private runInternalMediaAction(fn: () => void): void {
+        this.internalPauseDepth += 1;
+        try {
+            fn();
+        } finally {
+            this.internalPauseDepth -= 1;
+        }
+    }
 
     private readonly handleTimeUpdate = () => {
         const audio = this.audio;
@@ -119,11 +129,13 @@ export class AudioEngine {
         const audio = this.audio;
         if (!audio) return;
         if (!this.enabled) {
-            audio.pause();
+            this.runInternalMediaAction(() => {
+                audio.pause();
+            });
             return;
         }
         this.playIntent = true;
-        if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
             this.status = "playing";
         }
         this.emit();
@@ -132,10 +144,15 @@ export class AudioEngine {
     private readonly handlePause = () => {
         const audio = this.audio;
         if (!audio) return;
-        // 仅在真正处于播放态时同步系统/浏览器发起的暂停，避免切歌 load() 触发的合成 pause 清空 playIntent
-        if (!audio.ended && this.status === "playing") {
+        if (this.internalPauseDepth > 0 || audio.ended) return;
+        // 同步系统/浏览器发起的暂停（包括缓冲期外部暂停），排除引擎主动切歌 load()/pause()
+        if (
+            this.status === "playing" ||
+            (this.status === "loading" && this.playIntent)
+        ) {
+            this.clearLoadingTimer();
             this.playIntent = false;
-            this.status = "paused";
+            this.status = this.loadedUrl ? "paused" : "idle";
             this.emit();
         }
     };
@@ -227,9 +244,11 @@ export class AudioEngine {
             audio.removeEventListener("error", this.handleError);
             audio.removeEventListener("pause", this.handlePause);
             audio.removeEventListener("play", this.handlePlay);
-            audio.pause();
-            audio.removeAttribute("src");
-            audio.load();
+            this.runInternalMediaAction(() => {
+                audio.pause();
+                audio.removeAttribute("src");
+                audio.load();
+            });
             this.audio = null;
         }
         this.loadedUrl = null;
@@ -271,13 +290,16 @@ export class AudioEngine {
             const audio = this.audio;
             if (
                 !audio ||
-                audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+                audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA
             ) {
                 console.warn("Audio loading timeout");
+                this.bumpRequest();
                 if (audio) {
-                    audio.pause();
-                    audio.removeAttribute("src");
-                    audio.load();
+                    this.runInternalMediaAction(() => {
+                        audio.pause();
+                        audio.removeAttribute("src");
+                        audio.load();
+                    });
                 }
                 this.playIntent = false;
                 this.status = this.loadedUrl ? "paused" : "idle";
@@ -373,8 +395,10 @@ export class AudioEngine {
         this.status = "loading";
         this.emit();
 
-        audio.src = url;
-        audio.load();
+        this.runInternalMediaAction(() => {
+            audio.src = url;
+            audio.load();
+        });
 
         if (
             options?.resumeTime !== undefined &&
@@ -412,8 +436,10 @@ export class AudioEngine {
         this.status = "loading";
         this.emit();
 
-        audio.src = newUrl;
-        audio.load();
+        this.runInternalMediaAction(() => {
+            audio.src = newUrl;
+            audio.load();
+        });
         if (Number.isFinite(resumeTime) && resumeTime > 0) {
             const clampedResume = Math.max(0, resumeTime);
             this.pendingResumeTime = clampedResume;
@@ -471,7 +497,7 @@ export class AudioEngine {
             this.loadTrack(this.loadedUrl, { force: true });
             return true;
         }
-        if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
             this.status = "playing";
             this.emit();
             this.safePlay(this.requestId, { allowNotSupported: false });
@@ -488,7 +514,9 @@ export class AudioEngine {
         this.bumpRequest();
         this.playIntent = false;
         this.awaitingNetworkUrl = null;
-        this.audio?.pause();
+        this.runInternalMediaAction(() => {
+            this.audio?.pause();
+        });
         this.status = this.loadedUrl ? "paused" : "idle";
         this.emit();
     }
@@ -510,7 +538,9 @@ export class AudioEngine {
             this.play();
         } else {
             this.playIntent = false;
-            audio?.pause();
+            this.runInternalMediaAction(() => {
+                audio?.pause();
+            });
             this.status = this.loadedUrl ? "paused" : "idle";
             this.emit();
         }
@@ -548,10 +578,13 @@ export class AudioEngine {
         this.duration = 0;
         this.lastTime = 0;
         this.awaitingNetworkUrl = null;
-        if (this.audio) {
-            this.audio.pause();
-            this.audio.removeAttribute("src");
-            this.audio.load();
+        const audio = this.audio;
+        if (audio) {
+            this.runInternalMediaAction(() => {
+                audio.pause();
+                audio.removeAttribute("src");
+                audio.load();
+            });
         }
         this.status = this.playIntent ? "loading" : "idle";
         this.emit();
@@ -565,10 +598,13 @@ export class AudioEngine {
         this.duration = 0;
         this.lastTime = 0;
         this.awaitingNetworkUrl = null;
-        if (this.audio) {
-            this.audio.pause();
-            this.audio.removeAttribute("src");
-            this.audio.load();
+        const audio = this.audio;
+        if (audio) {
+            this.runInternalMediaAction(() => {
+                audio.pause();
+                audio.removeAttribute("src");
+                audio.load();
+            });
         }
         this.status = "idle";
         this.emit();

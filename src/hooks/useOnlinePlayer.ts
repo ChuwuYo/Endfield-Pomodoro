@@ -157,11 +157,11 @@ export const useOnlinePlayer = (
             clearRetryTimer();
             retryTimerRef.current = window.setTimeout(() => {
                 retryTimerRef.current = null;
-                if (
-                    engine.isStale(reqId) ||
-                    !engine.getSnapshot().playIntent ||
-                    navigator.onLine === false
-                ) {
+                if (engine.isStale(reqId) || !engine.getSnapshot().playIntent) {
+                    return;
+                }
+                if (navigator.onLine === false) {
+                    engine.holdForNetwork(reqId);
                     return;
                 }
                 advanceAfterError();

@@ -265,4 +265,8 @@ html[data-theme="AZURE"] .ef-btn--primary:focus-visible {
     html[data-theme="AZURE"] .azure-tap {
         display: none;
     }
+
+    html[data-theme="AZURE"] .ef-btn--primary {
+        transition: filter 0.2s ease;
+    }
 }

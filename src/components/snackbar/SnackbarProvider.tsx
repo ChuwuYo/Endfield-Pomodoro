@@ -94,7 +94,6 @@ export function SnackbarProvider({
             }
             const onDismiss = onDismissRef.current.get(id);
             onDismissRef.current.delete(id);
-            onDismiss?.();
 
             setExitingIds((prev) => {
                 const next = new Set(prev);
@@ -114,6 +113,7 @@ export function SnackbarProvider({
                 });
             }, SNACKBAR_EXIT_MS);
             exitTimersRef.current.set(id, exitTimer);
+            onDismiss?.();
         },
         [clearTimer],
     );
@@ -199,34 +199,42 @@ export function SnackbarProvider({
                 <div
                     className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[10000] flex flex-col gap-2 max-w-xs pointer-events-none"
                     data-snackbar-viewport
-                    aria-live="polite"
-                    aria-relevant="additions text"
                 >
-                    {items.map((item) => (
-                        <div key={item.id} className="pointer-events-auto">
-                            <SnackbarItem
-                                message={t(item.messageKey)}
-                                tone={item.tone}
-                                action={item.action}
-                                actionLabel={
-                                    item.action
-                                        ? t(item.action.textKey)
-                                        : undefined
-                                }
-                                dismissLabel={t("CLOSE")}
-                                exiting={exitingIds.has(item.id)}
-                                onAction={
-                                    item.action
-                                        ? () => {
-                                              item.action?.onClick();
-                                              dismiss(item.id);
-                                          }
-                                        : undefined
-                                }
-                                onDismiss={() => dismiss(item.id)}
-                            />
-                        </div>
-                    ))}
+                    {items.map((item) => {
+                        const isItemExiting = exitingIds.has(item.id);
+                        return (
+                            <div key={item.id} className="pointer-events-auto">
+                                <SnackbarItem
+                                    message={t(item.messageKey)}
+                                    tone={item.tone}
+                                    action={item.action}
+                                    actionLabel={
+                                        item.action
+                                            ? t(item.action.textKey)
+                                            : undefined
+                                    }
+                                    dismissLabel={t("CLOSE")}
+                                    exiting={isItemExiting}
+                                    onAction={
+                                        item.action
+                                            ? () => {
+                                                  if (
+                                                      exitTimersRef.current.has(
+                                                          item.id,
+                                                      )
+                                                  ) {
+                                                      return;
+                                                  }
+                                                  item.action?.onClick();
+                                                  dismiss(item.id);
+                                              }
+                                            : undefined
+                                    }
+                                    onDismiss={() => dismiss(item.id)}
+                                />
+                            </div>
+                        );
+                    })}
                 </div>,
                 document.body,
             )}

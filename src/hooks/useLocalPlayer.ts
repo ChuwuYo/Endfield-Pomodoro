@@ -132,7 +132,9 @@ export const useLocalPlayer = (
             },
             onError: ({ reqId, playIntent }) => {
                 if (engine.isStale(reqId)) return;
-                onPlaybackErrorRef.current?.();
+                if (playIntent) {
+                    onPlaybackErrorRef.current?.();
+                }
                 const list = tracksRef.current;
                 consecutiveErrorsRef.current += 1;
                 const maxErrors = Math.min(
@@ -198,7 +200,11 @@ export const useLocalPlayer = (
         return () => {
             cancelled = true;
             if (createdUrl) {
-                URL.revokeObjectURL(createdUrl);
+                const revokedUrl = createdUrl;
+                URL.revokeObjectURL(revokedUrl);
+                setCoverState((prev) =>
+                    prev?.url === revokedUrl ? null : prev,
+                );
             }
         };
     }, [currentTrackId, currentTrackFile]);

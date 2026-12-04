@@ -75,8 +75,14 @@ const TaskManager: React.FC<TaskManagerProps> = ({ language }) => {
 
     useEffect(() => {
         const handleStorage = (e: StorageEvent) => {
-            if (e.key !== null && e.key !== STORAGE_KEYS.TASKS) return;
-            const nextTasks = parseStoredTasks(e.newValue);
+            if (
+                (e.storageArea !== null &&
+                    e.storageArea !== window.localStorage) ||
+                (e.key !== null && e.key !== STORAGE_KEYS.TASKS)
+            ) {
+                return;
+            }
+            const nextTasks = readStoredTasks();
             skipPersistTasksRef.current = nextTasks;
             setTasks(nextTasks);
         };

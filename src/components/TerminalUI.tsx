@@ -1,5 +1,5 @@
 import type React from "react";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { DEFAULT_THEME } from "../config/themes";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { ThemePreset } from "../types";
@@ -12,6 +12,7 @@ export const BackgroundLayer: React.FC<{ theme?: ThemePreset }> = ({
     theme,
 }) => {
     const resolvedTheme = theme ?? DEFAULT_THEME;
+    const [retryNonce, setRetryNonce] = useState(0);
     const { Background } = getThemeSlots(resolvedTheme);
 
     return (
@@ -20,9 +21,10 @@ export const BackgroundLayer: React.FC<{ theme?: ThemePreset }> = ({
             aria-hidden="true"
         >
             <ErrorBoundary
-                key={resolvedTheme}
+                key={`${resolvedTheme}-${retryNonce}`}
                 fallback={FALLBACK_EMPTY}
                 retryOnOnline
+                onReset={() => setRetryNonce((n) => n + 1)}
             >
                 <Suspense fallback={null}>
                     <Background />
@@ -37,6 +39,7 @@ export const ForegroundLayer: React.FC<{ theme?: ThemePreset }> = ({
 }) => {
     const isMobile = useIsMobile();
     const resolvedTheme = theme ?? DEFAULT_THEME;
+    const [retryNonce, setRetryNonce] = useState(0);
 
     if (isMobile) return null;
 
@@ -45,9 +48,10 @@ export const ForegroundLayer: React.FC<{ theme?: ThemePreset }> = ({
 
     return (
         <ErrorBoundary
-            key={resolvedTheme}
+            key={`${resolvedTheme}-${retryNonce}`}
             fallback={FALLBACK_EMPTY}
             retryOnOnline
+            onReset={() => setRetryNonce((n) => n + 1)}
         >
             <Suspense fallback={null}>
                 <Foreground />
@@ -61,14 +65,16 @@ export const DecorationLayer: React.FC<{
     footerHeight: number;
 }> = ({ theme, footerHeight }) => {
     const resolvedTheme = theme ?? DEFAULT_THEME;
+    const [retryNonce, setRetryNonce] = useState(0);
     const { Decorations } = getThemeSlots(resolvedTheme);
     if (!Decorations) return null;
 
     return (
         <ErrorBoundary
-            key={resolvedTheme}
+            key={`${resolvedTheme}-${retryNonce}`}
             fallback={FALLBACK_EMPTY}
             retryOnOnline
+            onReset={() => setRetryNonce((n) => n + 1)}
         >
             <Suspense fallback={null}>
                 <Decorations footerHeight={footerHeight} />

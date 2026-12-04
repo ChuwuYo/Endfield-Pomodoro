@@ -66,8 +66,9 @@ export function SnackbarItem({
                     {action && actionLabel && onAction && (
                         <button
                             type="button"
+                            disabled={isExiting}
                             onClick={onAction}
-                            className="text-ui-micro font-ui-mono px-2 py-1 min-h-[24px] text-theme-primary border border-theme-primary/50 hover:border-theme-primary hover:bg-theme-primary/10 transition-colors duration-150 rounded-sm cursor-pointer"
+                            className="text-ui-micro font-ui-mono px-2 py-1 min-h-[24px] text-theme-primary border border-theme-primary/50 hover:border-theme-primary hover:bg-theme-primary/10 transition-colors duration-150 rounded-sm cursor-pointer disabled:pointer-events-none"
                         >
                             {actionLabel}
                         </button>
@@ -75,8 +76,9 @@ export function SnackbarItem({
                 </div>
                 <button
                     type="button"
+                    disabled={isExiting}
                     onClick={onDismiss}
-                    className="p-1 min-w-[24px] min-h-[24px] inline-flex items-center justify-center hover:bg-theme-primary/10 rounded transition-colors group flex-shrink-0 cursor-pointer"
+                    className="p-1 min-w-[24px] min-h-[24px] inline-flex items-center justify-center hover:bg-theme-primary/10 rounded transition-colors group flex-shrink-0 cursor-pointer disabled:pointer-events-none"
                     aria-label={dismissLabel}
                     title={dismissLabel}
                 >

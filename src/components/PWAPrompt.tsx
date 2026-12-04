@@ -10,30 +10,45 @@ import {
     setPwaRegistration,
     subscribePwaUpdatePrompt,
     updatePwaQuietly,
-    warmOnDemandFontCacheOnFirstControl,
+    warmOnDemandCacheOnFirstControl,
 } from "../utils/pwaRegistration";
 import { isPageCurrentFor, reloadPage } from "../utils/pwaUpdate";
 import { useSnackbar } from "./snackbar";
 
 const PWA_UPDATED_SNACKBAR_ID = "pwa-updated";
 
-const registerControllerChangeFallback = (onFire: () => void): (() => void) => {
+const registerControllerChangeFallback = (
+    onFire: (reason: "controllerchange" | "timeout") => void,
+): (() => void) => {
     let timerId = 0;
-    const handle = () => {
+    const handleControllerChange = () => {
         clearTimeout(timerId);
         navigator.serviceWorker?.removeEventListener?.(
             "controllerchange",
-            handle,
+            handleControllerChange,
         );
-        onFire();
+        onFire("controllerchange");
     };
-    timerId = window.setTimeout(handle, SW_ACTIVATION_RELOAD_FALLBACK_MS);
-    navigator.serviceWorker?.addEventListener?.("controllerchange", handle);
+    const handleTimeout = () => {
+        navigator.serviceWorker?.removeEventListener?.(
+            "controllerchange",
+            handleControllerChange,
+        );
+        onFire("timeout");
+    };
+    timerId = window.setTimeout(
+        handleTimeout,
+        SW_ACTIVATION_RELOAD_FALLBACK_MS,
+    );
+    navigator.serviceWorker?.addEventListener?.(
+        "controllerchange",
+        handleControllerChange,
+    );
     return () => {
         clearTimeout(timerId);
         navigator.serviceWorker?.removeEventListener?.(
             "controllerchange",
-            handle,
+            handleControllerChange,
         );
     };
 };
@@ -74,10 +89,13 @@ export function PWAPrompt() {
             if (waiting && (await isPageCurrentFor(waiting.scriptURL))) {
                 activationRequestedRef.current = true;
                 silentResetCleanupRef.current?.();
-                const cleanup = registerControllerChangeFallback(() => {
+                const cleanup = registerControllerChangeFallback((reason) => {
                     silentResetCleanupRef.current = null;
                     queueMicrotask(() => {
                         activationRequestedRef.current = false;
+                        if (reason === "timeout") {
+                            markUpdatePending();
+                        }
                     });
                 });
                 silentResetCleanupRef.current = cleanup;
@@ -85,6 +103,7 @@ export function PWAPrompt() {
                     cleanup();
                     silentResetCleanupRef.current = null;
                     activationRequestedRef.current = false;
+                    markUpdatePending();
                 });
                 return;
             }
@@ -96,7 +115,7 @@ export function PWAPrompt() {
         },
         onRegisteredSW(_swUrl, r) {
             if (r) {
-                warmOnDemandFontCacheOnFirstControl();
+                warmOnDemandCacheOnFirstControl();
                 registrationRef.current = r;
                 setPwaRegistration(r);
 
@@ -122,7 +141,7 @@ export function PWAPrompt() {
         activationRequestedRef.current = true;
         // workbox 的 controlling 事件在本次会话首次安装后不带 isUpdate，不会触发 onNeedReload；
         // controllerchange 没有到达时按超时兜底刷新
-        registerControllerChangeFallback(reloadPage);
+        registerControllerChangeFallback(() => reloadPage());
         void updateServiceWorker(true);
     });
 

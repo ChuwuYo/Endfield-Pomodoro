@@ -152,6 +152,10 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
     if (prevSourceKey !== sourceKey) {
         setPrevSourceKey(sourceKey);
         setAdapterStartIndex(0);
+        setAudioList([]);
+        setError(null);
+        setActiveAdapterIndex(null);
+        setLoading(hasSource);
     }
 
     useEffect(() => {
@@ -174,6 +178,7 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
                 adapterStartIndex,
                 controller.signal,
             );
+            if (controller.signal.aborted) return;
             if (result.ok) {
                 setAudioList(result.tracks);
                 setActiveAdapterIndex(result.adapterIndex);

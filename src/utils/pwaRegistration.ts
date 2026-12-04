@@ -100,10 +100,10 @@ export const isOnDemandAsset = (url: URL): boolean =>
     isOnDemandAssetPath(url.pathname);
 
 /**
- * 首次安装时页面尚未受 SW 控制：SW 接管后重新请求一次已加载的按需字体资源，
+ * 首次安装时页面尚未受 SW 控制：SW 接管后重新请求一次已加载的按需资源（字体、非默认主题、音频元数据分片），
  * 使其经过 SW 写入运行时缓存。页面已受控时不做任何事。
  */
-export const warmOnDemandFontCacheOnFirstControl = (): void => {
+export const warmOnDemandCacheOnFirstControl = (): void => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator))
         return;
     const container = navigator.serviceWorker;

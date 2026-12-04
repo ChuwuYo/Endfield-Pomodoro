@@ -68,11 +68,13 @@ describe("useLocalPlayer removeTrack", () => {
 
         const fireError = () =>
             act(() => {
-                callbacks.onError?.({ reqId: 0, playIntent: true });
+                expect(callbacks.onError).toBeDefined();
+                callbacks.onError!({ reqId: 0, playIntent: true });
             });
 
         fireError();
         expect(markError).not.toHaveBeenCalled();
+        expect(result.current.currentIndex).toBe(1);
 
         act(() => {
             result.current.removeTrack(2);
@@ -81,5 +83,6 @@ describe("useLocalPlayer removeTrack", () => {
 
         fireError();
         expect(markError).not.toHaveBeenCalled();
+        expect(result.current.currentIndex).toBe(0);
     });
 });

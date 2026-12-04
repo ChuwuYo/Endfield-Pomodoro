@@ -51,7 +51,7 @@ const trackIdFromUrl = (url: unknown): string => {
 };
 
 const isPrivateOrLocalHost = (host: string): boolean => {
-    const normalized = host.toLowerCase();
+    const normalized = host.toLowerCase().replace(/\.$/, "");
     if (
         normalized === "localhost" ||
         normalized.endsWith(".localhost") ||
@@ -105,7 +105,11 @@ export const upgradeToHttps = (url: string): string => {
 
 const sanitizeRemoteMediaUrl = (url: string): string => {
     const trimmed = url.trim();
-    if (!trimmed || !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+    if (
+        !trimmed ||
+        /[\r\n]/.test(trimmed) ||
+        !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
+    ) {
         return "";
     }
     return upgradeToHttps(trimmed);

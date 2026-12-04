@@ -8,6 +8,7 @@ type ErrorBoundaryProps = {
     children: React.ReactNode;
     fallback?: (reset: () => void) => React.ReactNode;
     retryOnOnline?: boolean;
+    onReset?: () => void;
 };
 
 type ErrorBoundaryState = {
@@ -81,7 +82,7 @@ export class ErrorBoundary extends React.Component<
 
     private handleOnline = () => {
         if (this.state.error && this.props.retryOnOnline) {
-            this.setState({ error: null });
+            this.handleReset();
         }
     };
 
@@ -90,6 +91,7 @@ export class ErrorBoundary extends React.Component<
     };
 
     private handleReset = () => {
+        this.props.onReset?.();
         this.setState({ error: null });
     };
 

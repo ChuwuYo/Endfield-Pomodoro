@@ -81,4 +81,8 @@ html[data-theme="ABYSSAL"] .ef-btn--primary {
     html[data-theme="ABYSSAL"] .ef-abyssal-fall {
         animation: none;
     }
+
+    html[data-theme="ABYSSAL"] .ef-btn--primary {
+        transition: filter 160ms ease;
+    }
 }

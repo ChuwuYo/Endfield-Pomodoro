@@ -78,12 +78,12 @@ export const parseStoredTimerPayload = (
         typeof raw.startTs === "number" && Number.isFinite(raw.startTs)
             ? raw.startTs
             : null;
-    const candidateTotal =
+    const roundedTotal =
         typeof raw.totalSeconds === "number" &&
-        Number.isFinite(raw.totalSeconds) &&
-        raw.totalSeconds > 0
+        Number.isFinite(raw.totalSeconds)
             ? Math.floor(raw.totalSeconds)
-            : null;
+            : 0;
+    const candidateTotal = roundedTotal >= 1 ? roundedTotal : null;
 
     let restoredTime: number | null = null;
     let restoredActive = false;

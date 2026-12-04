@@ -581,6 +581,7 @@ html[data-page-hidden="true"] *::after {
 
 @media (prefers-reduced-motion: reduce) {
   .data-flow-bg::before,
+  .animate-spin,
   .animate-spin-slow,
   .animate-spin-slow-linear-4s,
   .animate-ping-slow,

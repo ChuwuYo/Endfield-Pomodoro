@@ -313,6 +313,10 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         Boolean(player.currentSong),
     );
 
+    if (!playlistUiReady && isListOpen && supportsPopoverApi()) {
+        setIsListOpen(false);
+    }
+
     useEffect(() => {
         if (!playlistUiReady) return;
         const el = popoverRef.current;
@@ -500,54 +504,57 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 className="playlist-dropdown__list"
                 style={{ scrollbarGutter: "stable" }}
             >
-                {playlist.map((song, index) => (
-                    <li
-                        key={song.id || song.url || index}
-                        ref={(el) => {
-                            if (el) itemRefs.current.set(index, el);
-                            else itemRefs.current.delete(index);
-                        }}
-                        className={`border-b border-theme-highlight/5 last:border-0 ${index === player.currentIndex ? "text-theme-primary bg-theme-primary/5" : "text-theme-text"}`}
-                    >
-                        <button
-                            type="button"
-                            className="flex w-full items-center p-2 hover:bg-theme-highlight/10 cursor-pointer text-ui-xs text-left bg-transparent border-0"
-                            onClick={() => {
-                                player.playTrack(index, true);
+                {playlist.map((song, index) => {
+                    const displayTitle = song.name || t("UNKNOWN_TRACK");
+                    return (
+                        <li
+                            key={song.id || song.url || index}
+                            ref={(el) => {
+                                if (el) itemRefs.current.set(index, el);
+                                else itemRefs.current.delete(index);
                             }}
-                            aria-current={
-                                index === player.currentIndex
-                                    ? "true"
-                                    : undefined
-                            }
-                            aria-label={
-                                song.artist
-                                    ? `${song.name} — ${song.artist}`
-                                    : song.name
-                            }
+                            className={`border-b border-theme-highlight/5 last:border-0 ${index === player.currentIndex ? "text-theme-primary bg-theme-primary/5" : "text-theme-text"}`}
                         >
-                            <span className="w-6 text-theme-dim font-ui-mono">
-                                {String(index + 1).padStart(2, "0")}
-                            </span>
-                            <span className="flex-1 truncate mr-2">
-                                {song.name || t("UNKNOWN_TRACK")}
-                            </span>
-                            <span className="text-theme-dim truncate max-w-[var(--size-track-meta)] text-right">
-                                {song.artist || t("UNKNOWN_ARTIST")}
-                            </span>
-                            {index === player.currentIndex && (
-                                <Icon
-                                    name="ri-volume-up-line"
-                                    className={
-                                        player.isPlaying
-                                            ? "ml-2 animate-pulse"
-                                            : "ml-2"
-                                    }
-                                />
-                            )}
-                        </button>
-                    </li>
-                ))}
+                            <button
+                                type="button"
+                                className="flex w-full items-center p-2 hover:bg-theme-highlight/10 cursor-pointer text-ui-xs text-left bg-transparent border-0"
+                                onClick={() => {
+                                    player.playTrack(index, true);
+                                }}
+                                aria-current={
+                                    index === player.currentIndex
+                                        ? "true"
+                                        : undefined
+                                }
+                                aria-label={
+                                    song.artist
+                                        ? `${displayTitle} — ${song.artist}`
+                                        : displayTitle
+                                }
+                            >
+                                <span className="w-6 text-theme-dim font-ui-mono">
+                                    {String(index + 1).padStart(2, "0")}
+                                </span>
+                                <span className="flex-1 truncate mr-2">
+                                    {displayTitle}
+                                </span>
+                                <span className="text-theme-dim truncate max-w-[var(--size-track-meta)] text-right">
+                                    {song.artist || t("UNKNOWN_ARTIST")}
+                                </span>
+                                {index === player.currentIndex && (
+                                    <Icon
+                                        name="ri-volume-up-line"
+                                        className={
+                                            player.isPlaying
+                                                ? "ml-2 animate-pulse"
+                                                : "ml-2"
+                                        }
+                                    />
+                                )}
+                            </button>
+                        </li>
+                    );
+                })}
             </ul>
         </>
     ) : null;

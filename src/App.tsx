@@ -2,6 +2,7 @@ import React, {
     lazy,
     type RefObject,
     Suspense,
+    useCallback,
     useEffect,
     useLayoutEffect,
     useRef,
@@ -110,13 +111,8 @@ function DocumentTitleSync({ language }: { language: Language }) {
         useTimerTitleState();
     const t = getTranslator(language);
     const appTitle = t("APP_TITLE");
-    const appTitleRef = useRef(appTitle);
 
-    useEffect(() => {
-        appTitleRef.current = appTitle;
-    }, [appTitle]);
-
-    useEffect(() => {
+    const syncTitle = useCallback(() => {
         let nextTitle = appTitle;
         if (document.hidden && isTimerRunning && remainingSeconds != null) {
             const remaining = Math.max(0, remainingSeconds);
@@ -141,20 +137,18 @@ function DocumentTitleSync({ language }: { language: Language }) {
     }, [isTimerRunning, remainingSeconds, remainingMode, t, appTitle]);
 
     useEffect(() => {
-        const restoreTitle = () => {
-            if (document.title !== appTitleRef.current) {
-                document.title = appTitleRef.current;
+        syncTitle();
+    }, [syncTitle]);
+
+    useEffect(() => {
+        document.addEventListener("visibilitychange", syncTitle);
+        return () => {
+            document.removeEventListener("visibilitychange", syncTitle);
+            if (document.title !== appTitle) {
+                document.title = appTitle;
             }
         };
-        const handleVisibility = () => {
-            if (!document.hidden) restoreTitle();
-        };
-        document.addEventListener("visibilitychange", handleVisibility);
-        return () => {
-            document.removeEventListener("visibilitychange", handleVisibility);
-            restoreTitle();
-        };
-    }, []);
+    }, [syncTitle, appTitle]);
 
     return null;
 }

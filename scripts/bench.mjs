@@ -261,7 +261,7 @@ const BENCH_PLAYLIST_BODY = Buffer.from(
     ),
 ).toString("base64");
 
-const BENCH_WAV_BODY = makeSilentWavBase64();
+const BENCH_WAV_BODY = makeSilentWavBase64(10);
 
 const installNetworkFixtures = async (cdp, sessionId) => {
     await cdp.send(
@@ -456,11 +456,11 @@ const run = async () => {
               const nav = performance.getEntriesByType("navigation")[0] ?? {};
               const paint = (n) => b.paints.find((p) => p.name === n)?.t ?? 0;
               const res = performance.getEntriesByType("resource");
-              const fonts = res.filter((r) => /\.(woff2?|ttf|eot)$/.test(r.name));
+              const fonts = res.filter((r) => /\\.(woff2?|ttf|eot)$/.test(r.name));
               const fcpAt = paint("first-contentful-paint");
               // CJK 字族 CSS 是动态 import 的：必须先于首屏绘制到达，否则首屏中文
               // 会用系统字体画一帧再换（FOUT），属于用户可见的回归
-              const cjkCss = res.filter((r) => /(400|700)-[^/]+\.css$/.test(r.name));
+              const cjkCss = res.filter((r) => /(400|700)-[^/]+\\.css$/.test(r.name));
               const cjkCssLate = cjkCss.filter((r) => r.responseEnd > fcpAt).length;
               return {
                 fcp: fcpAt,

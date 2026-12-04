@@ -48,12 +48,13 @@ const AudioPlayer: React.FC<{
     );
 
     const handleLocalPlaybackError = useCallback(() => {
+        if (audioSource !== "local") return;
         snackbar.show({
             id: "local-playback-error",
             messageKey: "LOCAL_PLAYBACK_ERROR",
             tone: "warning",
         });
-    }, [snackbar]);
+    }, [audioSource, snackbar]);
 
     const localPlayer = useLocalPlayer(
         audioSource === "local",

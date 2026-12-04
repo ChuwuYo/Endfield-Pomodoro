@@ -91,9 +91,10 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
     const [restored] = useState(readRestoredTimer);
     const initialMode = restored?.mode ?? TimerMode.WORK;
     const defaultModeTotal = durationSecondsForMode(initialMode, settings);
-    const initialModeTotal =
-        restored?.totalSeconds ??
-        Math.max(defaultModeTotal, restored?.timeLeft ?? 0);
+    const initialModeTotal = Math.max(
+        restored?.totalSeconds ?? defaultModeTotal,
+        restored?.timeLeft ?? 0,
+    );
 
     const [mode, setMode] = useState<TimerMode>(initialMode);
     const [runTotalSeconds, setRunTotalSeconds] =
@@ -231,13 +232,21 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
 
     useEffect(() => {
         const flush = () => {
+            const now = Date.now();
+            const activeTimeLeft =
+                endAtRef.current !== null
+                    ? Math.max(
+                          0,
+                          Math.ceil((endAtRef.current - now) / MS_PER_SECOND),
+                      )
+                    : timeLeftRef.current;
             // 快照语义：当前剩余 timeLeft，采样时刻为 now（恢复时再扣经过秒数）
             const payload: StoredTimerPayload = isActiveRef.current
                 ? {
                       mode: modeRef.current,
-                      timeLeft: timeLeftRef.current,
+                      timeLeft: activeTimeLeft,
                       isActive: true,
-                      startTs: Date.now(),
+                      startTs: now,
                       totalSeconds: runTotalSecondsRef.current,
                   }
                 : {
@@ -280,8 +289,10 @@ const Pomodoro: React.FC<PomodoroProps> = ({ settings }) => {
 
         if (prevMinutes === nextMinutes) return;
 
-        const prevSeconds = prevMinutes * SECONDS_PER_MINUTE;
-        if (!isActiveRef.current && timeLeftRef.current === prevSeconds) {
+        if (
+            !isActiveRef.current &&
+            timeLeftRef.current === runTotalSecondsRef.current
+        ) {
             const newTime = nextMinutes * SECONDS_PER_MINUTE;
             timeLeftRef.current = newTime;
             runTotalSecondsRef.current = newTime;
