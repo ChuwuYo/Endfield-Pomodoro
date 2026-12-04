@@ -144,7 +144,7 @@ export class AudioEngine {
     private readonly handlePause = () => {
         const audio = this.audio;
         if (!audio) return;
-        if (this.internalPauseDepth > 0 || audio.ended) return;
+        if (this.internalPauseDepth > 0 || !audio.paused || audio.ended) return;
         // 同步系统/浏览器发起的暂停（包括缓冲期外部暂停），排除引擎主动切歌 load()/pause()
         if (
             this.status === "playing" ||

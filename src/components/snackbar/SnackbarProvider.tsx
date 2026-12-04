@@ -149,10 +149,33 @@ export function SnackbarProvider({
             onDismissRef.current.set(id, options.onDismiss);
 
             const prev = itemsRef.current;
-            const next = upsertSnackbar(prev, record, SNACKBAR_MAX_VISIBLE);
-            const dropped = prev.filter(
-                (old) => !next.some((item) => item.id === old.id),
+            const prevActive = prev.filter(
+                (item) => !exitTimersRef.current.has(item.id),
             );
+            const nextActive = upsertSnackbar(
+                prevActive,
+                record,
+                SNACKBAR_MAX_VISIBLE,
+            );
+            const nextActiveIds = new Set(nextActive.map((item) => item.id));
+            const dropped = prevActive.filter(
+                (old) => !nextActiveIds.has(old.id),
+            );
+            const retainedExiting = prev.filter(
+                (item) => item.id !== id && exitTimersRef.current.has(item.id),
+            );
+            const next =
+                retainedExiting.length === 0
+                    ? nextActive
+                    : [
+                          ...prev.filter(
+                              (item) =>
+                                  item.id !== id &&
+                                  (exitTimersRef.current.has(item.id) ||
+                                      nextActiveIds.has(item.id)),
+                          ),
+                          record,
+                      ];
             itemsRef.current = next;
             setItems(next);
             releaseDropped(dropped);

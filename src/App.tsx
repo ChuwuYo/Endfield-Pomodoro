@@ -136,19 +136,30 @@ function DocumentTitleSync({ language }: { language: Language }) {
         }
     }, [isTimerRunning, remainingSeconds, remainingMode, t, appTitle]);
 
-    useEffect(() => {
-        syncTitle();
-    }, [syncTitle]);
+    const syncTitleRef = useRef(syncTitle);
+    const appTitleRef = useRef(appTitle);
 
     useEffect(() => {
-        document.addEventListener("visibilitychange", syncTitle);
+        syncTitleRef.current = syncTitle;
+        appTitleRef.current = appTitle;
+        syncTitle();
+    }, [syncTitle, appTitle]);
+
+    useEffect(() => {
+        const handleVisibilityChange = () => {
+            syncTitleRef.current();
+        };
+        document.addEventListener("visibilitychange", handleVisibilityChange);
         return () => {
-            document.removeEventListener("visibilitychange", syncTitle);
-            if (document.title !== appTitle) {
-                document.title = appTitle;
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange,
+            );
+            if (document.title !== appTitleRef.current) {
+                document.title = appTitleRef.current;
             }
         };
-    }, [syncTitle, appTitle]);
+    }, []);
 
     return null;
 }
