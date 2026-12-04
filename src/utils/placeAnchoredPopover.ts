@@ -1,13 +1,22 @@
 import { getUiScale } from "./uiScale";
 
-export type AnchoredPopoverPlacement = {
-    top?: string;
-    bottom?: string;
-    left: string;
-    width: string;
-    maxHeight: string;
-    openBelow: boolean;
-};
+export type AnchoredPopoverPlacement =
+    | {
+          openBelow: true;
+          top: string;
+          bottom: "auto";
+          left: string;
+          width: string;
+          maxHeight: string;
+      }
+    | {
+          openBelow: false;
+          top: "auto";
+          bottom: string;
+          left: string;
+          width: string;
+          maxHeight: string;
+      };
 
 export type PlaceAnchoredPopoverOptions = {
     gap?: number;
@@ -17,7 +26,7 @@ export type PlaceAnchoredPopoverOptions = {
 };
 
 /**
- * 锚点定位：下方能放下 minHeight 才向下开，否则翻到上方；
+ * 锚点定位：下方能放下 minHeight（或上下都放不下但下方空间更大）时向下开，否则翻到上方；
  * max-height 限制在真实可用视口内，由面板内部滚动。
  * 纯函数：传入的 options 已是最终 CSS px（含 scale）。
  */
@@ -33,7 +42,7 @@ export const computeAnchoredPopoverPlacement = (
 
     const spaceBelow = viewport.height - anchorRect.bottom - gap - padding;
     const spaceAbove = anchorRect.top - gap - padding;
-    const openBelow = spaceBelow >= minHeight;
+    const openBelow = spaceBelow >= minHeight || spaceBelow > spaceAbove;
     const available = Math.max(0, openBelow ? spaceBelow : spaceAbove);
     const maxHeight = Math.min(maxHeightCap, available);
 
@@ -87,12 +96,15 @@ export const applyAnchoredPopoverPlacement = (
     popover.style.position = "fixed";
     popover.style.margin = "0";
     popover.style.inset = "auto";
-    popover.style.top = placement.top ?? "auto";
-    popover.style.bottom = placement.bottom ?? "auto";
+    popover.style.top = placement.top;
+    popover.style.bottom = placement.bottom;
     popover.style.left = placement.left;
     popover.style.width = placement.width;
     popover.style.maxHeight = placement.maxHeight;
     popover.style.right = "auto";
+    popover.style.transformOrigin = placement.openBelow
+        ? "top center"
+        : "bottom center";
 
     return placement;
 };

@@ -2,9 +2,13 @@ import React, { useEffect, useRef } from "react";
 import { translations } from "../utils/i18n";
 import { resolveFallbackLanguage } from "../utils/resolveFallbackLanguage";
 import { Button } from "./ui/Button";
+import { Icon } from "./ui/Icon";
 
 type ErrorBoundaryProps = {
     children: React.ReactNode;
+    fallback?: (reset: () => void) => React.ReactNode;
+    retryOnOnline?: boolean;
+    onReset?: () => void;
 };
 
 type ErrorBoundaryState = {
@@ -31,9 +35,9 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({ onReload }) => {
             aria-live="assertive"
         >
             <div className="flex flex-col items-center gap-2 max-w-md">
-                <i
-                    className="ri-error-warning-line icon-ui-display text-theme-primary"
-                    aria-hidden="true"
+                <Icon
+                    name="ri-error-warning-line"
+                    className="icon-ui-display text-theme-primary"
                 />
                 <h1 className="text-ui-xl font-ui-mono font-bold tracking-ui-wider uppercase">
                     {t.ERROR_BOUNDARY_TITLE}
@@ -64,16 +68,38 @@ export class ErrorBoundary extends React.Component<
         return { error };
     }
 
+    componentDidMount() {
+        window.addEventListener("online", this.handleOnline);
+    }
+
+    componentWillUnmount() {
+        window.removeEventListener("online", this.handleOnline);
+    }
+
     componentDidCatch(error: Error, info: React.ErrorInfo) {
         console.error("[ErrorBoundary]", error, info.componentStack);
     }
+
+    private handleOnline = () => {
+        if (this.state.error && this.props.retryOnOnline) {
+            this.handleReset();
+        }
+    };
 
     private handleReload = () => {
         window.location.reload();
     };
 
+    private handleReset = () => {
+        this.props.onReset?.();
+        this.setState({ error: null });
+    };
+
     render() {
         if (this.state.error) {
+            if (this.props.fallback) {
+                return this.props.fallback(this.handleReset);
+            }
             return <ErrorFallback onReload={this.handleReload} />;
         }
         return this.props.children;

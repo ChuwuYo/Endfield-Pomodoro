@@ -4,6 +4,7 @@ import type { Settings } from "../../types";
 import { ThemePreset } from "../../types";
 import { useTranslation } from "../../utils/i18n";
 import { CustomSelect } from "../CustomSelect";
+import { Icon } from "../ui";
 
 type ThemeSelectorProps = {
     theme: Settings["theme"];
@@ -96,10 +97,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                                         : "bg-transparent text-theme-dim hover:text-theme-primary"
                                 }`}
                             >
-                                <i
-                                    className={`${tab.icon} icon-ui-lg`}
-                                    aria-hidden="true"
-                                ></i>
+                                <Icon name={tab.icon} className="icon-ui-lg" />
                             </button>
                         );
                     })}
@@ -110,7 +108,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                     value={theme}
                     options={visibleOptions}
                     displayLabel={currentLabel}
-                    onChange={(value) => onThemeChange(value as ThemePreset)}
+                    onChange={onThemeChange}
                     className="flex-1 min-w-0"
                 />
             </div>

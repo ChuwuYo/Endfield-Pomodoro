@@ -65,6 +65,70 @@ describe("parseStoredTimerPayload", () => {
             mode: TimerMode.SHORT_BREAK,
             timeLeft: 85,
             isActive: true,
+            expired: false,
+            totalSeconds: null,
+        });
+    });
+
+    it("marks elapsed-to-zero active timer as expired and preserves totalSeconds", () => {
+        const now = 50_000;
+        expect(
+            parseStoredTimerPayload(
+                {
+                    mode: TimerMode.WORK,
+                    timeLeft: 20,
+                    isActive: true,
+                    startTs: now - 25_000,
+                    totalSeconds: 1500,
+                },
+                now,
+            ),
+        ).toEqual({
+            mode: TimerMode.WORK,
+            timeLeft: 0,
+            isActive: false,
+            expired: true,
+            totalSeconds: 1500,
+        });
+    });
+
+    it("does not mark paused-at-zero timer as expired and normalizes invalid totalSeconds", () => {
+        expect(
+            parseStoredTimerPayload({
+                mode: TimerMode.WORK,
+                timeLeft: 0,
+                isActive: false,
+                startTs: null,
+                totalSeconds: -10,
+            }),
+        ).toEqual({
+            mode: TimerMode.WORK,
+            timeLeft: 0,
+            isActive: false,
+            expired: false,
+            totalSeconds: null,
+        });
+    });
+
+    it("clamps backward clock skew so remaining time never increases", () => {
+        const now = 10_000;
+        expect(
+            parseStoredTimerPayload(
+                {
+                    mode: TimerMode.WORK,
+                    timeLeft: 600,
+                    isActive: true,
+                    startTs: now + 30_000,
+                    totalSeconds: 1500,
+                },
+                now,
+            ),
+        ).toEqual({
+            mode: TimerMode.WORK,
+            timeLeft: 600,
+            isActive: true,
+            expired: false,
+            totalSeconds: 1500,
         });
     });
 });

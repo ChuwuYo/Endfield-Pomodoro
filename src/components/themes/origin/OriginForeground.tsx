@@ -23,10 +23,10 @@ export const OriginForeground: FC = () => {
     );
 
     return (
-        <div className="fixed inset-0 pointer-events-none z-50 mix-blend-screen overflow-hidden">
+        <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden">
             <div
                 ref={glowRef}
-                className="absolute top-0 left-0 transition-opacity duration-300 will-change-transform"
+                className="absolute top-0 left-0 mix-blend-screen transition-opacity duration-300"
                 style={{
                     opacity: 0,
                     width: `${ORIGIN_GLOW_RADIUS * 2}px`,

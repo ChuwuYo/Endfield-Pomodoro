@@ -1,4 +1,5 @@
 import type { MusicConfig } from "../config/musicConfig";
+import { MAX_DURATION_MINUTES } from "../constants";
 import type { Settings } from "../types";
 import { Language, ThemePreset } from "../types";
 
@@ -6,7 +7,7 @@ export const parseDurationInput = (value: string, previous: number): number => {
     if (value.trim() === "") return previous;
     const next = Number(value);
     if (!Number.isFinite(next)) return previous;
-    return Math.max(1, Math.floor(next));
+    return Math.min(MAX_DURATION_MINUTES, Math.max(1, Math.floor(next)));
 };
 
 export type ParseStoredSettingsOptions = {
@@ -25,7 +26,7 @@ const MUSIC_SERVERS = new Set<MusicConfig["server"]>([
 
 const asPositiveIntMinutes = (value: unknown, fallback: number): number => {
     if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-    return Math.max(1, Math.floor(value));
+    return Math.min(MAX_DURATION_MINUTES, Math.max(1, Math.floor(value)));
 };
 
 const asBoolean = (value: unknown, fallback: boolean): boolean =>
@@ -125,7 +126,8 @@ export const parseStoredSettings = (
 
         if (
             loadedSettings.notificationsEnabled &&
-            options.notificationPermission === "denied"
+            options.notificationPermission !== undefined &&
+            options.notificationPermission !== "granted"
         ) {
             loadedSettings.notificationsEnabled = false;
         }

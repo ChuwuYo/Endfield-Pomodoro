@@ -10,12 +10,48 @@ import {
     setPwaRegistration,
     subscribePwaUpdatePrompt,
     updatePwaQuietly,
-    warmOnDemandFontCacheOnFirstControl,
+    warmOnDemandCacheOnFirstControl,
 } from "../utils/pwaRegistration";
 import { isPageCurrentFor, reloadPage } from "../utils/pwaUpdate";
 import { useSnackbar } from "./snackbar";
 
 const PWA_UPDATED_SNACKBAR_ID = "pwa-updated";
+
+const registerControllerChangeFallback = (
+    onFire: (reason: "controllerchange" | "timeout") => void,
+): (() => void) => {
+    let timerId = 0;
+    const handleControllerChange = () => {
+        clearTimeout(timerId);
+        navigator.serviceWorker?.removeEventListener?.(
+            "controllerchange",
+            handleControllerChange,
+        );
+        onFire("controllerchange");
+    };
+    const handleTimeout = () => {
+        navigator.serviceWorker?.removeEventListener?.(
+            "controllerchange",
+            handleControllerChange,
+        );
+        onFire("timeout");
+    };
+    timerId = window.setTimeout(
+        handleTimeout,
+        SW_ACTIVATION_RELOAD_FALLBACK_MS,
+    );
+    navigator.serviceWorker?.addEventListener?.(
+        "controllerchange",
+        handleControllerChange,
+    );
+    return () => {
+        clearTimeout(timerId);
+        navigator.serviceWorker?.removeEventListener?.(
+            "controllerchange",
+            handleControllerChange,
+        );
+    };
+};
 
 /**
  * prompt 模式：新版 SW 安装后等待，旧版继续服务当前页面。
@@ -29,6 +65,7 @@ export function PWAPrompt() {
     const intervalRef = useRef<number | null>(null);
     const lastVisibilityCheckRef = useRef<number>(0);
     const activationRequestedRef = useRef(false);
+    const silentResetCleanupRef = useRef<(() => void) | null>(null);
     const interactedRef = useRef(false);
     const [updatePending, setUpdatePending] = useState(false);
     const [promptRequest, setPromptRequest] = useState(0);
@@ -41,10 +78,33 @@ export function PWAPrompt() {
 
     const { updateServiceWorker } = useRegisterSW({
         async onNeedRefresh() {
-            const waiting = registrationRef.current?.waiting;
+            const reg =
+                registrationRef.current ??
+                (await navigator.serviceWorker?.getRegistration?.()) ??
+                null;
+            if (reg && !registrationRef.current) {
+                registrationRef.current = reg;
+            }
+            const waiting = reg?.waiting;
             if (waiting && (await isPageCurrentFor(waiting.scriptURL))) {
                 activationRequestedRef.current = true;
-                void updateServiceWorker(true);
+                silentResetCleanupRef.current?.();
+                const cleanup = registerControllerChangeFallback((reason) => {
+                    silentResetCleanupRef.current = null;
+                    queueMicrotask(() => {
+                        activationRequestedRef.current = false;
+                        if (reason === "timeout") {
+                            markUpdatePending();
+                        }
+                    });
+                });
+                silentResetCleanupRef.current = cleanup;
+                void updateServiceWorker(true).catch(() => {
+                    cleanup();
+                    silentResetCleanupRef.current = null;
+                    activationRequestedRef.current = false;
+                    markUpdatePending();
+                });
                 return;
             }
             markUpdatePending();
@@ -55,7 +115,7 @@ export function PWAPrompt() {
         },
         onRegisteredSW(_swUrl, r) {
             if (r) {
-                warmOnDemandFontCacheOnFirstControl();
+                warmOnDemandCacheOnFirstControl();
                 registrationRef.current = r;
                 setPwaRegistration(r);
 
@@ -81,22 +141,7 @@ export function PWAPrompt() {
         activationRequestedRef.current = true;
         // workbox 的 controlling 事件在本次会话首次安装后不带 isUpdate，不会触发 onNeedReload；
         // controllerchange 没有到达时按超时兜底刷新
-        const reloadOnce = () => {
-            clearTimeout(fallbackId);
-            navigator.serviceWorker.removeEventListener(
-                "controllerchange",
-                reloadOnce,
-            );
-            reloadPage();
-        };
-        const fallbackId = window.setTimeout(
-            reloadOnce,
-            SW_ACTIVATION_RELOAD_FALLBACK_MS,
-        );
-        navigator.serviceWorker.addEventListener(
-            "controllerchange",
-            reloadOnce,
-        );
+        registerControllerChangeFallback(() => reloadPage());
         void updateServiceWorker(true);
     });
 
@@ -152,6 +197,7 @@ export function PWAPrompt() {
             window.removeEventListener("vite:preloadError", checkForUpdate);
             window.removeEventListener("online", checkForUpdate);
             unsubscribeUpdatePrompt();
+            silentResetCleanupRef.current?.();
             if (intervalRef.current) {
                 clearInterval(intervalRef.current);
             }

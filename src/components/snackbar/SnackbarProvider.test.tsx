@@ -65,6 +65,62 @@ describe("SnackbarProvider overflow", () => {
         });
     });
 
+    it("does not count exiting snackbars toward the active visible cap", async () => {
+        const onDismissActiveOldest = vi.fn();
+        const onDismissExiting = vi.fn();
+        let api: SnackbarApi | undefined;
+
+        render(
+            <SnackbarProvider language={Language.EN}>
+                <SnackbarApiProbe
+                    onReady={(snackbarApi) => {
+                        api = snackbarApi;
+                    }}
+                />
+            </SnackbarProvider>,
+        );
+
+        await waitFor(() => {
+            expect(api).toBeDefined();
+        });
+
+        api!.show({
+            id: "exiting-one",
+            messageKey: "NETWORK_RESTORED",
+            durationMs: null,
+            onDismiss: onDismissExiting,
+        });
+        api!.show({
+            id: "active-1",
+            messageKey: "CONNECTING",
+            durationMs: null,
+            onDismiss: onDismissActiveOldest,
+        });
+        api!.show({
+            id: "active-2",
+            messageKey: "pwa_updated",
+            durationMs: null,
+        });
+
+        api!.dismiss("exiting-one");
+        expect(onDismissExiting).toHaveBeenCalledTimes(1);
+
+        api!.show({
+            id: "active-3",
+            messageKey: "NOTIFICATION_PERMISSION_DENIED",
+            durationMs: null,
+        });
+
+        await waitFor(() => {
+            expect(
+                document.querySelectorAll("[data-snackbar-viewport] > div")
+                    .length,
+            ).toBe(4);
+        });
+        expect(onDismissActiveOldest).not.toHaveBeenCalled();
+        expect(onDismissExiting).toHaveBeenCalledTimes(1);
+    });
+
     it("does not schedule auto-dismiss for action snackbars when durationMs is omitted", async () => {
         const setTimeoutSpy = vi.spyOn(window, "setTimeout");
         let api: SnackbarApi | undefined;

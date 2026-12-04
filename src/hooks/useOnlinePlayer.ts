@@ -1,91 +1,57 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_MUSIC_VOLUME } from "../config/musicConfig";
 import {
-    AUDIO_LOADING_TIMEOUT_MS,
     NEXT_TRACK_RETRY_DELAY_MS,
     ONLINE_CONSECUTIVE_ERROR_LIMIT,
     PRELOAD_DELAY_MS,
     RESUME_TIME_BUFFER_SECONDS,
-    STORAGE_KEYS,
-    TIME_UPDATE_THROTTLE_SECONDS,
 } from "../constants";
-import { PlayMode } from "../types";
+import { type MusicTrack, PlayMode } from "../types";
+import { useAudioEngine } from "./useAudioEngine";
 import { useRetryOnReconnect } from "./useRetryOnReconnect";
 import { useShuffle } from "./useShuffle";
 
-export interface Song {
-    id?: string;
-    name: string;
-    artist: string;
-    url: string;
-    cover: string;
-    lrc: string;
-}
+export type { MusicTrack as Song };
 
 export const useOnlinePlayer = (
-    playlist: Song[],
-    autoPlay: boolean = false,
+    playlist: MusicTrack[],
     enabled: boolean = true,
-    onTrackFix?: (index: number, currentUrl: string) => Promise<string | null>,
+    onTrackFix?: (
+        index: number,
+        currentUrl: string,
+        signal: AbortSignal,
+    ) => Promise<string | null>,
     onTrackPlayable?: () => void,
 ) => {
-    // 主音频实例：整个生命周期复用同一个元素，切歌时只替换 src
-    const audioRef = useRef<HTMLAudioElement | null>(null);
-    const getAudio = (): HTMLAudioElement => {
-        if (!audioRef.current) {
-            audioRef.current = new Audio();
+    const { engine, snapshot, volume, playMode, setVolume, toggleMode } =
+        useAudioEngine(enabled);
+
+    const [initialRandomSeed] = useState(() => Math.random());
+    const [hasInitialized, setHasInitialized] = useState(
+        () => playlist.length > 0,
+    );
+    const [currentIndex, setCurrentIndex] = useState<number>(() =>
+        playlist.length > 0 && playMode === PlayMode.RANDOM
+            ? Math.floor(initialRandomSeed * playlist.length)
+            : 0,
+    );
+
+    if (playlist.length === 0 && hasInitialized) {
+        setHasInitialized(false);
+        setCurrentIndex(0);
+    } else if (playlist.length > 0 && !hasInitialized) {
+        setHasInitialized(true);
+        if (playMode === PlayMode.RANDOM) {
+            setCurrentIndex(Math.floor(initialRandomSeed * playlist.length));
         }
-        return audioRef.current;
-    };
+    } else if (playlist.length > 0 && currentIndex >= playlist.length) {
+        setCurrentIndex(playlist.length - 1);
+    }
 
     const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
-
-    const lastTimeRef = useRef(0);
-    const [currentIndex, setCurrentIndex] = useState<number>(0);
-    const [isPlaying, setIsPlaying] = useState<boolean>(false);
-    const [currentTime, setCurrentTime] = useState<number>(0);
-    const [duration, setDuration] = useState<number>(0);
-    const [volume, setVolume] = useState<number>(() => {
-        try {
-            const stored = localStorage.getItem(STORAGE_KEYS.AUDIO_VOLUME);
-            const parsed = stored ? Number(stored) : NaN;
-            return Number.isFinite(parsed)
-                ? Math.min(1, Math.max(0, parsed))
-                : DEFAULT_MUSIC_VOLUME;
-        } catch (error) {
-            console.error(
-                "Failed to read audio volume from localStorage",
-                error,
-            );
-            return DEFAULT_MUSIC_VOLUME;
-        }
-    });
-    const [playMode, setPlayMode] = useState<PlayMode>(() => {
-        try {
-            const stored = localStorage.getItem(STORAGE_KEYS.AUDIO_PLAY_MODE);
-            if (
-                stored === PlayMode.SEQUENCE ||
-                stored === PlayMode.LOOP ||
-                stored === PlayMode.RANDOM
-            ) {
-                return stored;
-            }
-            return PlayMode.RANDOM;
-        } catch (error) {
-            console.error(
-                "Failed to read audio play mode from localStorage",
-                error,
-            );
-            return PlayMode.RANDOM;
-        }
-    });
-    const [isLoading, setIsLoading] = useState<boolean>(false);
-    const [error, setError] = useState<string | null>(null);
-    const [awaitingNetworkUrl, setAwaitingNetworkUrl] = useState<string | null>(
-        null,
-    );
+    const preloadedUrlRef = useRef<string | null>(null);
     const retryTimerRef = useRef<number | null>(null);
-    const handleNextRef = useRef<((isAuto: boolean) => void) | null>(null);
+    const fixAbortRef = useRef<AbortController | null>(null);
+    const lastRecoveredUrlRef = useRef<string | null>(null);
     const consecutiveErrorsRef = useRef(0);
     const trackRetryRef = useRef<{ index: number; id: string; fixed: boolean }>(
         {
@@ -94,612 +60,412 @@ export const useOnlinePlayer = (
             fixed: false,
         },
     );
+
+    const playlistRef = useRef(playlist);
     const currentIndexRef = useRef(currentIndex);
+    const playModeRef = useRef(playMode);
+    const onTrackFixRef = useRef(onTrackFix);
+    const onTrackPlayableRef = useRef(onTrackPlayable);
+
+    useEffect(() => {
+        playlistRef.current = playlist;
+        const recoveredUrl = lastRecoveredUrlRef.current;
+        const retryIndex = trackRetryRef.current.index;
+        if (
+            recoveredUrl &&
+            retryIndex >= 0 &&
+            playlist[retryIndex]?.url === recoveredUrl
+        ) {
+            return;
+        }
+        lastRecoveredUrlRef.current = null;
+        trackRetryRef.current = { index: -1, id: "", fixed: false };
+        consecutiveErrorsRef.current = 0;
+    }, [playlist]);
 
     useEffect(() => {
         currentIndexRef.current = currentIndex;
     }, [currentIndex]);
 
-    const playlistRef = useRef(playlist);
     useEffect(() => {
-        playlistRef.current = playlist;
-    }, [playlist]);
-
-    const isPlayingRef = useRef(isPlaying);
-    useEffect(() => {
-        isPlayingRef.current = isPlaying;
-    }, [isPlaying]);
-
-    const onTrackFixRef = useRef(onTrackFix);
+        playModeRef.current = playMode;
+    }, [playMode]);
 
     useEffect(() => {
         onTrackFixRef.current = onTrackFix;
     }, [onTrackFix]);
 
-    const onTrackPlayableRef = useRef(onTrackPlayable);
-
     useEffect(() => {
         onTrackPlayableRef.current = onTrackPlayable;
     }, [onTrackPlayable]);
 
-    const initializedRef = useRef(false);
-
-    useEffect(() => {
-        if (playlist.length === 0) {
-            initializedRef.current = false;
-            return;
-        }
-
-        if (!initializedRef.current) {
-            initializedRef.current = true;
-            if (playMode === PlayMode.RANDOM) {
-                const randomIndex = Math.floor(Math.random() * playlist.length);
-                queueMicrotask(() => setCurrentIndex(randomIndex));
-            }
-        }
-    }, [playlist.length, playMode]);
-
-    if (playlist.length > 0 && currentIndex > playlist.length - 1) {
-        setCurrentIndex(playlist.length - 1);
-    }
-
     const { getNextRandomIndex, getPrevRandomIndex, peekNextRandomIndex } =
         useShuffle(playlist.length, playMode, currentIndex);
 
-    const handleNext = useCallback(
-        (isAuto: boolean = false) => {
-            if (!isAuto) {
-                consecutiveErrorsRef.current = 0;
-            }
-
-            if (playlist.length === 0) return;
-
-            let nextIndex: number;
-
-            if (playMode === PlayMode.RANDOM) {
-                nextIndex = getNextRandomIndex();
-            } else if (playMode === PlayMode.LOOP && isAuto) {
-                const audio = getAudio();
-                if (audio) {
-                    audio.currentTime = 0;
-                    audio.play().catch(console.error);
-                }
-                return;
-            } else {
-                nextIndex = (currentIndex + 1) % playlist.length;
-            }
-
-            setCurrentIndex(nextIndex);
-        },
-        [currentIndex, playMode, playlist.length, getNextRandomIndex],
-    );
-
+    const getNextRandomIndexRef = useRef(getNextRandomIndex);
     useEffect(() => {
-        handleNextRef.current = handleNext;
-    }, [handleNext]);
+        getNextRandomIndexRef.current = getNextRandomIndex;
+    }, [getNextRandomIndex]);
 
-    useEffect(() => {
-        const audio = getAudio();
-        let isMounted = true;
+    const clearRetryTimer = useCallback(() => {
+        if (retryTimerRef.current !== null) {
+            clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = null;
+        }
+    }, []);
 
-        const handleTimeUpdate = () => {
-            const time = audio.currentTime;
-            if (
-                Math.abs(time - lastTimeRef.current) >=
-                TIME_UPDATE_THROTTLE_SECONDS
-            ) {
-                lastTimeRef.current = time;
-                setCurrentTime(time);
-            }
-        };
-        const handleLoadedMetadata = () => setDuration(audio.duration);
-        const handleEnded = () => handleNextRef.current?.(true);
-        const handleCanPlay = () => {
-            setIsLoading(false);
-            setError(null);
-            consecutiveErrorsRef.current = 0;
-            onTrackPlayableRef.current?.();
-            if (retryTimerRef.current !== null) {
-                clearTimeout(retryTimerRef.current);
-                retryTimerRef.current = null;
-            }
-        };
-        const handleWaiting = () => setIsLoading(true);
-        // 同步系统或浏览器发起的暂停/恢复（耳机断开、来电等）；播放结束的 pause 交给 ended 处理
-        const handlePause = () => {
-            if (!audio.ended) setIsPlaying(false);
-        };
-        const handlePlay = () => setIsPlaying(true);
-        const handleError = () => {
-            // 中止（MEDIA_ERR_ABORTED = 1，切换 src 时出现）或无错误码的事件不视为加载失败
-            const errorCode = audio.error?.code ?? 0;
-            if (errorCode === 0 || errorCode === 1) {
+    const cancelRecovery = useCallback(() => {
+        clearRetryTimer();
+        if (fixAbortRef.current) {
+            fixAbortRef.current.abort();
+            fixAbortRef.current = null;
+            trackRetryRef.current = { index: -1, id: "", fixed: false };
+        }
+    }, [clearRetryTimer]);
+
+    const advanceAfterError = useCallback(() => {
+        const list = playlistRef.current;
+        if (list.length <= 1) return;
+        if (playModeRef.current === PlayMode.RANDOM) {
+            setCurrentIndex(getNextRandomIndexRef.current());
+        } else {
+            setCurrentIndex((prev) => (prev + 1) % list.length);
+        }
+    }, []);
+
+    const proceedToErrorHandling = useCallback(
+        (reqId: number) => {
+            if (engine.isStale(reqId)) return;
+            if (navigator.onLine === false) {
+                clearRetryTimer();
+                engine.holdForNetwork(reqId);
                 return;
             }
-            setIsLoading(false);
-            console.error("Online playback error: Load failed");
-
-            if (holdForNetwork()) return;
-
-            const currentOnTrackFix = onTrackFixRef.current;
-            const currentIsPlaying = isPlayingRef.current;
-
-            if (currentOnTrackFix) {
-                const currentIdx = currentIndexRef.current;
-                const currentTrackId =
-                    playlistRef.current[currentIdx]?.id || "";
-
-                if (
-                    trackRetryRef.current.index !== currentIdx ||
-                    trackRetryRef.current.id !== currentTrackId ||
-                    !trackRetryRef.current.fixed
-                ) {
-                    setError(null);
-                    trackRetryRef.current = {
-                        index: currentIdx,
-                        id: currentTrackId,
-                        fixed: true,
-                    };
-
-                    currentOnTrackFix(currentIdx, audio.src)
-                        .then((newUrl) => {
-                            if (!isMounted) return;
-                            if (newUrl) {
-                                audio.src = newUrl;
-                                audio.load();
-                                const resume = Math.max(
-                                    0,
-                                    lastTimeRef.current -
-                                        RESUME_TIME_BUFFER_SECONDS,
-                                );
-                                try {
-                                    audio.currentTime = resume;
-                                } catch {
-                                    void 0;
-                                }
-                                if (currentIsPlaying) {
-                                    audio.play().catch((e) => {
-                                        console.warn(
-                                            "Auto-play on track fix failed:",
-                                            e,
-                                        );
-                                    });
-                                }
-                                return;
-                            } else {
-                                proceedToErrorHandling();
-                            }
-                        })
-                        .catch(() => {
-                            if (isMounted) proceedToErrorHandling();
-                        });
-                    return;
-                }
-            }
-
-            proceedToErrorHandling();
-        };
-
-        const holdForNetwork = (): boolean => {
-            if (navigator.onLine !== false) return false;
-            if (retryTimerRef.current !== null) {
-                clearTimeout(retryTimerRef.current);
-                retryTimerRef.current = null;
-            }
-            setAwaitingNetworkUrl(audio.src);
-            return true;
-        };
-
-        const proceedToErrorHandling = () => {
-            if (holdForNetwork()) return;
-            setError("Load failed");
             consecutiveErrorsRef.current += 1;
             if (
-                consecutiveErrorsRef.current >= ONLINE_CONSECUTIVE_ERROR_LIMIT
+                consecutiveErrorsRef.current >=
+                    ONLINE_CONSECUTIVE_ERROR_LIMIT ||
+                playlistRef.current.length <= 1
             ) {
                 console.error(
                     "Too many consecutive errors, stopping playback.",
                 );
-                if (retryTimerRef.current !== null) {
-                    clearTimeout(retryTimerRef.current);
-                    retryTimerRef.current = null;
+                clearRetryTimer();
+                engine.markError(reqId);
+                return;
+            }
+            clearRetryTimer();
+            retryTimerRef.current = window.setTimeout(() => {
+                retryTimerRef.current = null;
+                if (engine.isStale(reqId) || !engine.getSnapshot().playIntent) {
+                    return;
                 }
-                setIsPlaying(false);
+                if (navigator.onLine === false) {
+                    engine.holdForNetwork(reqId);
+                    return;
+                }
+                advanceAfterError();
+            }, NEXT_TRACK_RETRY_DELAY_MS);
+        },
+        [advanceAfterError, clearRetryTimer, engine],
+    );
+
+    const handleTrackFailure = useCallback(
+        (
+            reqId: number,
+            failedUrl: string,
+            resumeTime: number,
+            playIntent: boolean,
+        ) => {
+            if (engine.isStale(reqId)) return;
+            if (navigator.onLine === false) {
+                clearRetryTimer();
+                engine.holdForNetwork(reqId);
+                return;
+            }
+            if (!playIntent) {
+                engine.markError(reqId);
                 return;
             }
 
-            if (retryTimerRef.current !== null) {
-                clearTimeout(retryTimerRef.current);
+            const currentOnTrackFix = onTrackFixRef.current;
+            const currentIdx = currentIndexRef.current;
+            const currentTrackId = playlistRef.current[currentIdx]?.id || "";
+
+            if (
+                currentOnTrackFix &&
+                (trackRetryRef.current.index !== currentIdx ||
+                    trackRetryRef.current.id !== currentTrackId ||
+                    !trackRetryRef.current.fixed)
+            ) {
+                trackRetryRef.current = {
+                    index: currentIdx,
+                    id: currentTrackId,
+                    fixed: true,
+                };
+                if (fixAbortRef.current) {
+                    fixAbortRef.current.abort();
+                }
+                const controller = new AbortController();
+                fixAbortRef.current = controller;
+                engine.beginRecovery(reqId);
+
+                currentOnTrackFix(currentIdx, failedUrl, controller.signal)
+                    .then((newUrl) => {
+                        if (engine.isStale(reqId) || controller.signal.aborted)
+                            return;
+                        fixAbortRef.current = null;
+                        if (newUrl) {
+                            const targetTime = Math.max(
+                                0,
+                                resumeTime - RESUME_TIME_BUFFER_SECONDS,
+                            );
+                            lastRecoveredUrlRef.current = newUrl;
+                            engine.recoverWithUrl(reqId, newUrl, targetTime);
+                        } else {
+                            proceedToErrorHandling(reqId);
+                        }
+                    })
+                    .catch(() => {
+                        if (engine.isStale(reqId) || controller.signal.aborted)
+                            return;
+                        fixAbortRef.current = null;
+                        proceedToErrorHandling(reqId);
+                    });
+                return;
             }
-            retryTimerRef.current = window.setTimeout(() => {
-                retryTimerRef.current = null;
-                if (!isMounted || holdForNetwork()) return;
-                handleNextRef.current?.(true);
-            }, NEXT_TRACK_RETRY_DELAY_MS);
-        };
 
-        audio.addEventListener("timeupdate", handleTimeUpdate);
-        audio.addEventListener("loadedmetadata", handleLoadedMetadata);
-        audio.addEventListener("ended", handleEnded);
-        audio.addEventListener("canplay", handleCanPlay);
-        audio.addEventListener("waiting", handleWaiting);
-        audio.addEventListener("error", handleError);
-        audio.addEventListener("pause", handlePause);
-        audio.addEventListener("play", handlePlay);
+            proceedToErrorHandling(reqId);
+        },
+        [clearRetryTimer, engine, proceedToErrorHandling],
+    );
 
-        audio.volume = volume;
+    useEffect(() => {
+        engine.setCallbacks({
+            onCancelRecovery: cancelRecovery,
+            onCanPlay: () => {
+                consecutiveErrorsRef.current = 0;
+                clearRetryTimer();
+                onTrackPlayableRef.current?.();
+            },
+            onEnded: () => {
+                const list = playlistRef.current;
+                if (list.length === 0) return;
+                if (playModeRef.current === PlayMode.LOOP) {
+                    engine.restartCurrentTrack(true);
+                    return;
+                }
+                const idx = currentIndexRef.current;
+                const nextIndex =
+                    playModeRef.current === PlayMode.RANDOM
+                        ? getNextRandomIndexRef.current()
+                        : (idx + 1) % list.length;
+                if (nextIndex === idx) {
+                    engine.restartCurrentTrack(true);
+                } else {
+                    setCurrentIndex(nextIndex);
+                }
+            },
+            onError: ({ reqId, failedUrl, resumeTime, playIntent }) => {
+                handleTrackFailure(reqId, failedUrl, resumeTime, playIntent);
+            },
+        });
+    }, [cancelRecovery, clearRetryTimer, engine, handleTrackFailure]);
 
-        if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
-            setDuration(audio.duration);
+    useEffect(() => {
+        if (playlist.length === 0) {
+            engine.clear();
+            return;
         }
-        if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
-            setIsLoading(false);
-        }
-
-        return () => {
-            isMounted = false;
-            audio.removeEventListener("pause", handlePause);
-            audio.removeEventListener("play", handlePlay);
-            audio.pause();
-            if (retryTimerRef.current !== null) {
-                clearTimeout(retryTimerRef.current);
-                retryTimerRef.current = null;
+        const currentSong = playlist[currentIndex];
+        if (!currentSong?.url) {
+            engine.clearSourcePreservingIntent();
+            if (enabled && engine.getSnapshot().playIntent) {
+                handleTrackFailure(engine.getRequestId(), "", 0, true);
             }
-
-            audio.removeEventListener("timeupdate", handleTimeUpdate);
-            audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
-            audio.removeEventListener("ended", handleEnded);
-            audio.removeEventListener("canplay", handleCanPlay);
-            audio.removeEventListener("waiting", handleWaiting);
-            audio.removeEventListener("error", handleError);
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- volume 的变化由单独的 effect 处理，以避免每次音量变化都重新绑定所有事件监听器
-    }, []);
-
-    useEffect(() => {
-        getAudio().volume = volume;
-    }, [volume]);
-
-    useEffect(() => {
-        try {
-            localStorage.setItem(STORAGE_KEYS.AUDIO_VOLUME, String(volume));
-        } catch (error) {
-            console.error("Failed to persist audio volume", error);
+            return;
         }
-    }, [volume]);
+        engine.loadTrack(currentSong.url);
+    }, [currentIndex, playlist, enabled, engine, handleTrackFailure]);
 
     useEffect(() => {
-        try {
-            localStorage.setItem(STORAGE_KEYS.AUDIO_PLAY_MODE, playMode);
-        } catch (error) {
-            console.error("Failed to persist audio play mode", error);
+        if (
+            !enabled ||
+            !snapshot.isPlaying ||
+            playMode === PlayMode.LOOP ||
+            playlist.length <= 1
+        ) {
+            return;
         }
-    }, [playMode]);
-
-    useEffect(() => {
-        if (!enabled) {
-            getAudio().pause();
-            queueMicrotask(() => setIsPlaying(false));
-        }
-    }, [enabled]);
-
-    useEffect(() => {
-        if (playlist.length <= 1) return;
-
-        const timerId = setTimeout(() => {
+        const timerId = window.setTimeout(() => {
             const nextIndex =
                 playMode === PlayMode.RANDOM
-                    ? // 使用 peek 获取下一首随机索引，不改变洗牌状态
-                      peekNextRandomIndex()
+                    ? peekNextRandomIndex()
                     : (currentIndex + 1) % playlist.length;
-
             if (nextIndex === -1) return;
-
             const nextSong = playlist[nextIndex];
-            if (nextSong?.url) {
-                if (!preloadAudioRef.current) {
-                    preloadAudioRef.current = new Audio();
-                }
-                const preloadAudio = preloadAudioRef.current;
+            if (!nextSong?.url) return;
 
-                if (preloadAudio.src !== nextSong.url) {
-                    preloadAudio.src = nextSong.url;
-                    preloadAudio.preload = "auto";
-                    preloadAudio.load();
-                }
-
-                if (nextSong.cover) {
-                    const img = new Image();
-                    img.src = nextSong.cover;
-                }
+            if (!preloadAudioRef.current) {
+                preloadAudioRef.current = new Audio();
+            }
+            const preloadAudio = preloadAudioRef.current;
+            if (preloadedUrlRef.current !== nextSong.url) {
+                preloadedUrlRef.current = nextSong.url;
+                preloadAudio.src = nextSong.url;
+                preloadAudio.preload = "auto";
+                preloadAudio.load();
+            }
+            if (nextSong.cover) {
+                const img = new Image();
+                img.src = nextSong.cover;
             }
         }, PRELOAD_DELAY_MS);
 
         return () => clearTimeout(timerId);
-    }, [currentIndex, playlist, playMode, peekNextRandomIndex]);
+    }, [
+        enabled,
+        snapshot.isPlaying,
+        currentIndex,
+        playlist,
+        playMode,
+        peekNextRandomIndex,
+    ]);
 
     useEffect(() => {
         return () => {
+            cancelRecovery();
             if (preloadAudioRef.current) {
                 preloadAudioRef.current.pause();
                 preloadAudioRef.current.removeAttribute("src");
                 preloadAudioRef.current.load();
                 preloadAudioRef.current = null;
             }
-            if (audioRef.current) {
-                audioRef.current.pause();
-                audioRef.current.removeAttribute("src");
-                audioRef.current.load();
-                audioRef.current = null;
-            }
+            preloadedUrlRef.current = null;
         };
-    }, []);
+    }, [cancelRecovery]);
 
-    useEffect(() => {
-        const audio = getAudio();
-        if (!audio || playlist.length === 0) return;
-
-        const currentSong = playlist[currentIndex];
-        if (!currentSong?.url) return;
-
-        if (audio.src !== currentSong.url) {
-            const wasPlaying = isPlaying;
-
-            audio.src = currentSong.url;
-
-            const loadAndPlay = async () => {
-                try {
-                    setIsLoading(true);
-                    setError(null);
-                    audio.load();
-
-                    if (wasPlaying || autoPlay) {
-                        try {
-                            await audio.play();
-                        } catch (err) {
-                            // 忽略 AbortError (快速切歌时发生)
-                            if (
-                                err instanceof DOMException &&
-                                err.name === "AbortError"
-                            ) {
-                                return;
-                            }
-                            throw err;
-                        }
-                    }
-                } catch (err) {
-                    console.error("Playback failed:", err);
-                    if (
-                        !(
-                            err instanceof DOMException &&
-                            err.name === "AbortError"
-                        )
-                    ) {
-                        setIsPlaying(false);
-                    }
-                }
-            };
-
-            loadAndPlay();
-        } else {
-            if (isPlaying && audio.paused) {
-                audio.play().catch((err) => {
-                    console.error("Playback failed (resume):", err);
-                    if (
-                        err instanceof DOMException &&
-                        (err.name === "AbortError" ||
-                            err.name === "NotSupportedError")
-                    ) {
-                        return;
-                    }
-                    setIsPlaying(false);
-                });
-            }
-        }
-    }, [currentIndex, playlist, autoPlay, isPlaying]);
-
-    useEffect(() => {
-        const audio = getAudio();
-        if (!audio || playlist.length === 0) return;
-
-        if (isPlaying) {
-            if (audio.paused) {
-                if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-                    audio.play().catch((err) => {
-                        console.error("Playback failed:", err);
-                        setIsPlaying(false);
-                    });
-                } else {
-                    const onCanPlay = () => {
-                        audio.play().catch((err) => {
-                            console.error("Playback failed:", err);
-                            setIsPlaying(false);
-                        });
-                    };
-                    audio.addEventListener("canplay", onCanPlay, {
-                        once: true,
-                    });
-
-                    const timeoutId = setTimeout(() => {
-                        if (
-                            getAudio().readyState <
-                            HTMLMediaElement.HAVE_CURRENT_DATA
-                        ) {
-                            console.warn("Audio loading timeout");
-                            setIsPlaying(false);
-                        }
-                    }, AUDIO_LOADING_TIMEOUT_MS);
-
-                    return () => {
-                        clearTimeout(timeoutId);
-                        audio.removeEventListener("canplay", onCanPlay);
-                    };
-                }
-            }
-        } else {
-            if (!audio.paused) {
-                audio.pause();
-            }
-        }
-    }, [isPlaying, playlist.length]);
-
-    const togglePlay = () => {
-        const audio = getAudio();
-        if (!audio) return;
-
-        if (isPlaying) {
-            audio.pause();
-            setIsPlaying(false);
-        } else {
-            const playPromise = audio.play();
-            if (playPromise !== undefined) {
-                playPromise
-                    .then(() => setIsPlaying(true))
-                    .catch((err) => {
-                        if (
-                            err instanceof DOMException &&
-                            err.name === "AbortError"
-                        ) {
-                            return;
-                        }
-                        console.error("Playback failed:", err);
-                        setIsPlaying(false);
-                    });
-            }
-        }
-    };
-
-    const play = () => {
-        const audio = getAudio();
-        if (playlist.length === 0) return;
-        audio
-            .play()
-            .then(() => setIsPlaying(true))
-            .catch((err) => {
-                if (err instanceof DOMException && err.name === "AbortError") {
-                    return;
-                }
-                console.error("Playback failed:", err);
-                setIsPlaying(false);
-            });
-    };
-
-    const pause = () => {
-        getAudio().pause();
-        setIsPlaying(false);
-    };
-
-    const rawCurrentUrl = playlist[currentIndex]?.url;
-    let currentUrl: string | undefined;
-    try {
-        currentUrl = rawCurrentUrl
-            ? new URL(rawCurrentUrl, window.location.href).href
-            : undefined;
-    } catch {
-        currentUrl = rawCurrentUrl;
-    }
-    const reloadAfterReconnect = () => {
-        setAwaitingNetworkUrl(null);
-        const audio = getAudio();
-        if (!audio.src || audio.src !== awaitingNetworkUrl) return;
-        const resume = Math.max(
-            0,
-            lastTimeRef.current - RESUME_TIME_BUFFER_SECONDS,
-        );
-        setIsLoading(true);
-        audio.load();
-        try {
-            audio.currentTime = resume;
-        } catch {
-            void 0;
-        }
-        if (isPlayingRef.current) {
-            audio.play().catch((err) => {
-                if (err instanceof DOMException && err.name === "AbortError") {
-                    return;
-                }
-                console.warn("Auto-play after reconnect failed:", err);
-            });
-        }
-    };
-
+    const currentSong = playlist[currentIndex];
     useRetryOnReconnect(
-        awaitingNetworkUrl !== null && awaitingNetworkUrl === currentUrl,
-        reloadAfterReconnect,
+        snapshot.status === "awaiting_network" &&
+            (snapshot.awaitingNetworkUrl === null
+                ? !currentSong?.url
+                : snapshot.awaitingNetworkUrl === currentSong?.url),
+        () => {
+            if (currentSong?.url) {
+                engine.reconnectCurrentTrack();
+            } else if (enabled && engine.getSnapshot().playIntent) {
+                engine.clearSourcePreservingIntent();
+                handleTrackFailure(engine.getRequestId(), "", 0, true);
+            }
+        },
     );
+
+    const play = useCallback(() => {
+        if (playlist.length === 0 || !enabled) return;
+        const song = playlist[currentIndex];
+        if (!song?.url) {
+            engine.setPlayIntent(true);
+            engine.clearSourcePreservingIntent();
+            handleTrackFailure(engine.getRequestId(), "", 0, true);
+            return;
+        }
+        engine.play();
+    }, [playlist, currentIndex, enabled, engine, handleTrackFailure]);
+
+    const pause = useCallback(() => {
+        engine.pause();
+    }, [engine]);
+
+    const togglePlay = useCallback(() => {
+        if (snapshot.isPlaying) {
+            pause();
+        } else {
+            play();
+        }
+    }, [snapshot.isPlaying, pause, play]);
+
+    const handleNext = useCallback(() => {
+        if (playlist.length === 0) return;
+        const nextIndex =
+            playMode === PlayMode.RANDOM
+                ? getNextRandomIndex()
+                : (currentIndex + 1) % playlist.length;
+        if (nextIndex === currentIndex) {
+            engine.restartCurrentTrack(snapshot.playIntent);
+        } else {
+            setCurrentIndex(nextIndex);
+        }
+    }, [
+        playlist.length,
+        playMode,
+        currentIndex,
+        getNextRandomIndex,
+        engine,
+        snapshot.playIntent,
+    ]);
 
     const handlePrev = useCallback(() => {
         if (playlist.length === 0) return;
-
         if (playMode === PlayMode.LOOP) {
-            const audio = getAudio();
-            if (audio) {
-                audio.currentTime = 0;
-                if (isPlaying) {
-                    audio.play();
-                }
-            }
+            engine.restartCurrentTrack(snapshot.playIntent);
             return;
         }
-
-        let prevIndex: number;
-
-        if (playMode === PlayMode.RANDOM) {
-            prevIndex = getPrevRandomIndex();
+        const prevIndex =
+            playMode === PlayMode.RANDOM
+                ? getPrevRandomIndex()
+                : (currentIndex - 1 + playlist.length) % playlist.length;
+        if (prevIndex === currentIndex) {
+            engine.restartCurrentTrack(snapshot.playIntent);
         } else {
-            prevIndex = (currentIndex - 1 + playlist.length) % playlist.length;
+            setCurrentIndex(prevIndex);
         }
-
-        setCurrentIndex(prevIndex);
     }, [
-        currentIndex,
-        playMode,
         playlist.length,
+        playMode,
+        currentIndex,
         getPrevRandomIndex,
-        isPlaying,
+        engine,
+        snapshot.playIntent,
     ]);
 
-    const seek = (time: number) => {
-        const audio = getAudio();
-        if (audio) {
-            const newTime = Math.max(0, Math.min(time, duration));
-            audio.currentTime = newTime;
-            lastTimeRef.current = newTime;
-            setCurrentTime(newTime);
-        }
-    };
+    const seek = useCallback(
+        (time: number) => {
+            engine.seek(time);
+        },
+        [engine],
+    );
 
-    const toggleMode = () => {
-        setPlayMode((prev) => {
-            if (prev === PlayMode.SEQUENCE) return PlayMode.LOOP;
-            if (prev === PlayMode.LOOP) return PlayMode.RANDOM;
-            return PlayMode.SEQUENCE;
-        });
-    };
-
-    const playTrack = (index: number, keepPlayState: boolean = false) => {
-        if (index >= 0 && index < playlist.length) {
-            setCurrentIndex(index);
+    const playTrack = useCallback(
+        (index: number, keepPlayState: boolean = false) => {
+            if (index < 0 || index >= playlist.length) return;
             if (!keepPlayState) {
-                setIsPlaying(true);
+                engine.setPlayIntent(true);
             }
-        }
-    };
+            if (index === currentIndex) {
+                if (!keepPlayState) {
+                    play();
+                }
+                return;
+            }
+            setCurrentIndex(index);
+        },
+        [playlist.length, currentIndex, engine, play],
+    );
 
     return {
-        currentSong: playlist[currentIndex],
+        currentSong,
         currentIndex,
-        isPlaying,
-        currentTime,
-        duration,
+        isPlaying: snapshot.isPlaying,
+        currentTime: snapshot.currentTime,
+        duration: snapshot.duration,
         volume,
         playMode,
-        isLoading,
-        error,
+        isLoading: snapshot.isLoading,
         togglePlay,
         play,
         pause,
-        handleNext: () => handleNext(false),
+        handleNext,
         handlePrev,
         seek,
         setVolume,

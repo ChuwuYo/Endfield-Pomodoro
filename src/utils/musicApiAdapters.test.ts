@@ -32,15 +32,15 @@ describe("track id recovery from real upstream payloads", () => {
             injahowPlaylistItem,
         ]);
 
-        expect(track.id).toBe("3322640395");
-        expect(track.name).toBe("ヨヅリナ - STUDY WITH MIKU ver. -");
+        expect(track?.id).toBe("3322640395");
+        expect(track?.name).toBe("ヨヅリナ - STUDY WITH MIKU ver. -");
     });
 
     it("recovers the song id from the i-meto signed url", () => {
         const [track] = metingAdapter.parseResponse([imetoPlaylistItem]);
 
-        expect(track.id).toBe("3406945542");
-        expect(track.name).toBe("三日月ステップ - STUDY WITH MIKU ver. -");
+        expect(track?.id).toBe("3406945542");
+        expect(track?.name).toBe("三日月ステップ - STUDY WITH MIKU ver. -");
     });
 
     it("prefers an explicit id field over the url derived one", () => {
@@ -48,15 +48,15 @@ describe("track id recovery from real upstream payloads", () => {
             { ...injahowPlaylistItem, id: "explicit" },
         ]);
 
-        expect(track.id).toBe("explicit");
+        expect(track?.id).toBe("explicit");
     });
 
-    it("yields an empty id rather than throwing on an unparsable url", () => {
-        const [track] = metingAdapter.parseResponse([
-            { name: "No url", artist: "A", url: "not-a-url" },
-        ]);
-
-        expect(track.id).toBe("");
+    it("filters out unplayable tracks that have neither a valid url nor an id", () => {
+        expect(() =>
+            metingAdapter.parseResponse([
+                { name: "No url", artist: "A", url: "not-a-url" },
+            ]),
+        ).toThrow(EmptyPlaylistError);
     });
 });
 
@@ -149,24 +149,23 @@ describe("metingAdapter.parseResponse", () => {
             },
         ]);
 
-        expect(track.url).toBe(
+        expect(track?.url).toBe(
             "https://meting.jinghuashang.cn/?server=netease&type=url&id=1",
         );
-        expect(track.cover).toBe(
+        expect(track?.cover).toBe(
             "https://meting.jinghuashang.cn/?server=netease&type=pic&id=1",
         );
-        expect(track.lrc).toBe(
+        expect(track?.lrc).toBe(
             "https://meting.jinghuashang.cn/?server=netease&type=lrc&id=1",
         );
     });
 
-    it("leaves localhost, IP addresses and inline lyrics unchanged", () => {
-        expect(upgradeToHttps("http://localhost/a.mp3")).toBe(
-            "http://localhost/a.mp3",
-        );
-        expect(upgradeToHttps("http://127.0.0.1/a.mp3")).toBe(
-            "http://127.0.0.1/a.mp3",
-        );
+    it("rejects localhost, private IP addresses, and non-http(s) URLs while keeping inline lyrics unchanged", () => {
+        expect(upgradeToHttps("http://localhost/a.mp3")).toBe("");
+        expect(upgradeToHttps("http://127.0.0.1/a.mp3")).toBe("");
+        expect(upgradeToHttps("http://192.168.1.1/a.mp3")).toBe("");
+        expect(upgradeToHttps("http://[::1]/a.mp3")).toBe("");
+        expect(upgradeToHttps("javascript:alert(1)//https://a")).toBe("");
         const lyric = "http://example.com\n[00:00.00]hi";
         expect(upgradeToHttps(lyric)).toBe(lyric);
     });

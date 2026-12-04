@@ -12,6 +12,12 @@ html[data-theme="NEON"] .neon-grid-scroll {
     animation: neon-grid-scroll 1.5s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="NEON"] .neon-grid-scroll {
+        animation: none;
+    }
+}
+
 html[data-theme="NEON"] .synthwave-sun {
     background: linear-gradient(
         180deg,

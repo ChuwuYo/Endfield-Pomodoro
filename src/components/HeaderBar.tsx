@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { View } from "../types";
+import { type Language, View } from "../types";
 import { useTranslation } from "../utils/i18n";
-import { Button } from "./ui";
+import { languageToHtmlLang } from "../utils/languageLocale";
+import { Button, Icon } from "./ui";
 
 type HeaderBarProps = {
     currentView: View;
     onViewChange: (view: View) => void;
     isOnline: boolean;
     version: string;
+    language: Language;
     t: ReturnType<typeof useTranslation>;
 };
 
 const MD_UP_QUERY = "(min-width: 768px)";
 
-const HeaderClock: React.FC = () => {
+const HeaderClock: React.FC<{ language: Language }> = ({ language }) => {
     const [now, setNow] = useState(() => new Date());
     const [isMdUp, setIsMdUp] = useState(
         () => window.matchMedia(MD_UP_QUERY).matches,
@@ -32,8 +34,26 @@ const HeaderClock: React.FC = () => {
 
     useEffect(() => {
         if (!isMdUp) return;
-        const timer = window.setInterval(() => setNow(new Date()), 1000);
-        return () => window.clearInterval(timer);
+        let timer: number | undefined;
+        const syncTimer = () => {
+            if (document.hidden) {
+                if (timer !== undefined) {
+                    window.clearInterval(timer);
+                    timer = undefined;
+                }
+                return;
+            }
+            setNow(new Date());
+            if (timer === undefined) {
+                timer = window.setInterval(() => setNow(new Date()), 1000);
+            }
+        };
+        syncTimer();
+        document.addEventListener("visibilitychange", syncTimer);
+        return () => {
+            document.removeEventListener("visibilitychange", syncTimer);
+            if (timer !== undefined) window.clearInterval(timer);
+        };
     }, [isMdUp]);
 
     if (!isMdUp) return null;
@@ -43,7 +63,9 @@ const HeaderClock: React.FC = () => {
             <span className="text-theme-primary text-ui-base leading-ui-none tracking-ui-widest">
                 {now.toLocaleTimeString("en-US", { hour12: false })}
             </span>
-            <span className="opacity-70">{now.toLocaleDateString()}</span>
+            <span className="opacity-70">
+                {now.toLocaleDateString(languageToHtmlLang(language))}
+            </span>
         </div>
     );
 };
@@ -53,10 +75,11 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     onViewChange,
     isOnline,
     version,
+    language,
     t,
 }) => {
     return (
-        <header className="fixed top-0 left-0 right-0 z-40 select-none border-b border-theme-highlight/30 bg-theme-base/80 backdrop-blur-md shadow-lg">
+        <header className="fixed top-0 left-0 right-0 z-40 select-none border-b border-theme-highlight/30 bg-theme-base/80 backdrop-blur-md shadow-lg pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
             <div className="flex items-center justify-between px-4 md:px-6 py-3 md:py-4 max-w-[1920px] mx-auto">
                 <div className="flex items-center gap-4 group cursor-default">
                     <div className="relative flex items-center">
@@ -102,14 +125,19 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                             <span
                                 className={`text-ui-micro font-ui-mono ${isOnline ? "text-theme-success" : "text-theme-error"}`}
                             >
-                                {isOnline ? "ONLINE" : "OFFLINE"}
+                                {isOnline
+                                    ? t("STATUS_ONLINE")
+                                    : t("STATUS_OFFLINE")}
                             </span>
                         </div>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-4 md:gap-6">
-                    <div className="flex items-center p-1 bg-black/20 rounded-md border border-theme-highlight/30">
+                    <nav
+                        aria-label={t("NAVIGATION")}
+                        className="flex items-center p-1 bg-black/20 rounded-md border border-theme-highlight/30"
+                    >
                         <Button
                             variant={
                                 currentView === View.DASHBOARD
@@ -120,12 +148,23 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                             className={`text-ui-xs h-8 px-3 md:px-4 py-0 rounded-sm ${currentView === View.DASHBOARD ? "" : "text-theme-dim"}`}
                             title={t("DASHBOARD")}
                             aria-label={t("DASHBOARD")}
+                            aria-current={
+                                currentView === View.DASHBOARD
+                                    ? "page"
+                                    : undefined
+                            }
                         >
                             <span className="md:hidden" aria-hidden="true">
-                                <i className="ri-dashboard-line icon-ui-lg font-normal"></i>
+                                <Icon
+                                    name="ri-dashboard-line"
+                                    className="icon-ui-lg font-normal"
+                                />
                             </span>
                             <span className="hidden md:flex items-center gap-1">
-                                <i className="ri-dashboard-line icon-ui-lg leading-none font-normal"></i>
+                                <Icon
+                                    name="ri-dashboard-line"
+                                    className="icon-ui-lg leading-none font-normal"
+                                />
                                 <span className="leading-ui-none">
                                     {t("DASHBOARD")}
                                 </span>
@@ -141,20 +180,31 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                             className={`text-ui-xs h-8 px-3 md:px-4 py-0 rounded-sm ${currentView === View.SETTINGS ? "" : "text-theme-dim"}`}
                             title={t("SYSTEM_CONFIG")}
                             aria-label={t("SYSTEM_CONFIG")}
+                            aria-current={
+                                currentView === View.SETTINGS
+                                    ? "page"
+                                    : undefined
+                            }
                         >
                             <span className="md:hidden" aria-hidden="true">
-                                <i className="ri-settings-3-line icon-ui-lg font-normal"></i>
+                                <Icon
+                                    name="ri-settings-3-line"
+                                    className="icon-ui-lg font-normal"
+                                />
                             </span>
                             <span className="hidden md:flex items-center gap-1">
-                                <i className="ri-settings-3-line icon-ui-lg leading-none font-normal"></i>
+                                <Icon
+                                    name="ri-settings-3-line"
+                                    className="icon-ui-lg leading-none font-normal"
+                                />
                                 <span className="leading-ui-none">
                                     {t("SYSTEM_CONFIG")}
                                 </span>
                             </span>
                         </Button>
-                    </div>
+                    </nav>
 
-                    <HeaderClock />
+                    <HeaderClock language={language} />
                 </div>
             </div>
         </header>

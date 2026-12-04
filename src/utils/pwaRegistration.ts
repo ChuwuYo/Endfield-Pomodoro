@@ -1,4 +1,5 @@
 import { MANUAL_UPDATE_CHECK_TIMEOUT_MS } from "../constants";
+import { isOnDemandAssetPath, isOnDemandFontPath } from "./onDemandAssets";
 
 export type ManualUpdateCheckResult = "latest" | "found" | "offline" | "error";
 
@@ -57,8 +58,8 @@ export const checkForPwaUpdate = async (
     registration: ServiceWorkerRegistration,
     timeoutMs: number = MANUAL_UPDATE_CHECK_TIMEOUT_MS,
 ): Promise<ManualUpdateCheckResult> => {
-    if (isOffline()) return "offline";
     if (registration.installing || registration.waiting) return "found";
+    if (isOffline()) return "offline";
 
     let updateFound = false;
     const handleUpdateFound = () => {
@@ -92,15 +93,17 @@ export const checkForPwaUpdate = async (
 
 /** 按需字体资源：CJK 字族 CSS 与 woff2 分片（与 vite.config.ts 中的运行时缓存规则一致） */
 export const isOnDemandFontAsset = (url: URL): boolean =>
-    url.pathname.startsWith("/assets/") &&
-    (/\/(400|700)-[\w-]+\.css$/.test(url.pathname) ||
-        /\.woff2$/.test(url.pathname));
+    isOnDemandFontPath(url.pathname);
+
+/** 所有按需运行时缓存资源（字体 + 非默认主题 + 音频元数据解析） */
+export const isOnDemandAsset = (url: URL): boolean =>
+    isOnDemandAssetPath(url.pathname);
 
 /**
- * 首次安装时页面尚未受 SW 控制：SW 接管后重新请求一次已加载的按需字体资源，
+ * 首次安装时页面尚未受 SW 控制：SW 接管后重新请求一次已加载的按需资源（字体、非默认主题、音频元数据分片），
  * 使其经过 SW 写入运行时缓存。页面已受控时不做任何事。
  */
-export const warmOnDemandFontCacheOnFirstControl = (): void => {
+export const warmOnDemandCacheOnFirstControl = (): void => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator))
         return;
     const container = navigator.serviceWorker;
@@ -110,13 +113,17 @@ export const warmOnDemandFontCacheOnFirstControl = (): void => {
             "controllerchange",
             handleControllerChange,
         );
+        fetch("/", {
+            headers: { Accept: "text/html" },
+            cache: "no-store",
+        }).catch(() => undefined);
         const urls = performance
             .getEntriesByType("resource")
             .map((entry) => new URL(entry.name, window.location.href))
             .filter(
                 (url) =>
                     url.origin === window.location.origin &&
-                    isOnDemandFontAsset(url),
+                    isOnDemandAsset(url),
             );
         for (const url of urls) {
             fetch(url).catch(() => undefined);

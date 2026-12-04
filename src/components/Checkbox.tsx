@@ -1,4 +1,5 @@
 import React from "react";
+import { Icon } from "./ui";
 
 interface CheckboxProps {
     checked: boolean;
@@ -11,15 +12,16 @@ export const Checkbox: React.FC<CheckboxProps> = ({
     checked,
     onChange,
     label,
-    className = "",
+    className,
 }) => {
+    const resolvedClassName = className ?? "";
     return (
         <label
             className={`
         checkbox-endfield clip-path-slant-sm
         relative flex items-center gap-3 cursor-pointer group 
-        px-4 py-3 
-        ${className}
+        px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-theme-primary focus-within:border-theme-primary
+        ${resolvedClassName}
       `}
         >
             <input
@@ -32,7 +34,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
             <div
                 className={`
           relative w-4 h-4 flex items-center justify-center 
-          clip-path-slant-sm transition-all duration-150
+          clip-path-slant-sm transition-[border-color,background-color,box-shadow] duration-150
           ${
               checked
                   ? "checkbox-box checked"
@@ -40,8 +42,9 @@ export const Checkbox: React.FC<CheckboxProps> = ({
           }
         `}
             >
-                <i
-                    className="ri-check-line icon-ui-xs font-bold text-theme-base transition-all duration-150"
+                <Icon
+                    name="ri-check-line"
+                    className="icon-ui-xs font-bold text-theme-base transition-[opacity,transform] duration-150"
                     style={{
                         opacity: checked ? 1 : 0,
                         transform: checked ? "scale(1)" : "scale(0.5)",
@@ -69,7 +72,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
 
             <div
                 className={`
-          w-1.5 h-1.5 transition-all duration-150
+          w-1.5 h-1.5 transition-[background-color,box-shadow] duration-150
           ${
               checked
                   ? "bg-theme-primary shadow-[0_0_4px_var(--color-primary)]"

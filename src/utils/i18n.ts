@@ -5,11 +5,15 @@ export const translations = {
         APP_TITLE: "Endfield Pomodoro",
         DASHBOARD: "DASHBOARD",
         SYSTEM_CONFIG: "SYSTEM CONFIG",
-        SYSTEM_TIME: "SYS.TIME",
+        NAVIGATION: "Navigation",
+        STATUS_ONLINE: "ONLINE",
+        STATUS_OFFLINE: "OFFLINE",
+        UNKNOWN_TRACK: "Unknown Track",
+        UNKNOWN_ARTIST: "Unknown Artist",
 
         WORK_DURATION: "WORK CYCLE (MIN)",
-        SHORT_BREAK_DURATION: "MAINTENANCE (S)",
-        LONG_BREAK_DURATION: "REBOOT (L)",
+        SHORT_BREAK_DURATION: "MAINTENANCE (MIN)",
+        LONG_BREAK_DURATION: "REBOOT (MIN)",
         AUTO_START_BREAK: "AUTO-START BREAKS",
         AUTO_START_WORK: "AUTO-START WORK",
         AUDIO_FEEDBACK: "SFX SYSTEM",
@@ -53,7 +57,6 @@ export const translations = {
         SWITCH_TO_LOCAL: "SWITCH TO LOCAL",
         ONLINE_MODE: "ONLINE",
         LOCAL_MODE: "LOCAL",
-        ONLINE_STREAM: "ONLINE STREAM",
         CONNECTING: "CONNECTING TO SATELLITE...",
         CONNECTION_LOST: "CONNECTION LOST",
         PLAYLIST_UNAVAILABLE: "PLAYLIST UNAVAILABLE",
@@ -94,7 +97,6 @@ export const translations = {
         ADD_TASK_PLACEHOLDER: "Input tasks...",
         ADD_TASK: "ADD",
         NO_TASKS: "NO ACTIVE OBJECTIVES",
-        TASKS_CLEARED: "ALL OBJECTIVES CLEARED",
         CLEAR_COMPLETED: "PURGE COMPLETED",
         CAPACITY: "CAPACITY",
         CAPACITY_REACHED: "CAPACITY REACHED",
@@ -119,6 +121,7 @@ export const translations = {
         ADD_TRACKS: "ADD TRACKS",
         DELETE_TRACK: "DELETE TRACK",
         OFFLINE_MODE_ONLY: "OFFLINE - LOCAL MODE ONLY",
+        LOCAL_PLAYBACK_ERROR: "Failed to play local audio file.",
         NETWORK_RESTORED: "NETWORK RESTORED",
         ONLINE_MODE_AVAILABLE: "Online mode now available",
         SWITCH: "SWITCH",
@@ -141,9 +144,11 @@ export const translations = {
         ERROR_BOUNDARY_MESSAGE:
             "The interface crashed. Reload to restore the session.",
         ERROR_BOUNDARY_RELOAD: "RELOAD",
+        SETTINGS_LOAD_FAILED: "Failed to load settings panel.",
+        RETRY: "RETRY",
+        TASKS_PERSIST_FAILED: "Tasks could not be saved.",
 
         pwa_updated: "A new version is ready. Refresh to use it.",
-        pwa_offline: "OFFLINE MODE",
         CLOSE: "Close",
 
         TOTAL_STUDY_TIME: "SESSION OPERATION TIME",
@@ -154,9 +159,13 @@ export const translations = {
     },
     [Language.CN]: {
         APP_TITLE: "末端番茄钟",
+        NAVIGATION: "导航",
+        STATUS_ONLINE: "在线",
+        STATUS_OFFLINE: "离线",
+        UNKNOWN_TRACK: "未知曲目",
+        UNKNOWN_ARTIST: "未知艺术家",
         DASHBOARD: "总控台",
         SYSTEM_CONFIG: "系统设置",
-        SYSTEM_TIME: "系统时间",
 
         WORK_DURATION: "作业周期 (分)",
         SHORT_BREAK_DURATION: "短程维护 (分)",
@@ -202,7 +211,6 @@ export const translations = {
         SWITCH_TO_LOCAL: "切换至本地",
         ONLINE_MODE: "在线",
         LOCAL_MODE: "本地",
-        ONLINE_STREAM: "在线流媒体",
         CONNECTING: "正在连接卫星信号...",
         CONNECTION_LOST: "连接丢失",
         PLAYLIST_UNAVAILABLE: "歌单无效或为空",
@@ -243,7 +251,6 @@ export const translations = {
         ADD_TASK_PLACEHOLDER: "输入任务指令...",
         ADD_TASK: "添加",
         NO_TASKS: "无当前任务",
-        TASKS_CLEARED: "任务列表已清空",
         CLEAR_COMPLETED: "清除已完成",
         CAPACITY: "容量",
         CAPACITY_REACHED: "容量已满",
@@ -268,6 +275,7 @@ export const translations = {
         ADD_TRACKS: "添加曲目",
         DELETE_TRACK: "删除曲目",
         OFFLINE_MODE_ONLY: "离线中 - 仅支持本地模式",
+        LOCAL_PLAYBACK_ERROR: "无法播放该本地音频文件",
         NETWORK_RESTORED: "网络已恢复",
         ONLINE_MODE_AVAILABLE: "在线模式现已可用",
         SWITCH: "切换",
@@ -289,9 +297,11 @@ export const translations = {
         ERROR_BOUNDARY_TITLE: "系统异常",
         ERROR_BOUNDARY_MESSAGE: "界面发生错误。刷新页面可恢复会话。",
         ERROR_BOUNDARY_RELOAD: "刷新页面",
+        SETTINGS_LOAD_FAILED: "设置面板加载失败",
+        RETRY: "重试",
+        TASKS_PERSIST_FAILED: "任务保存失败",
 
         pwa_updated: "新版本已就绪，刷新即可使用。",
-        pwa_offline: "离线模式",
         CLOSE: "关闭",
 
         TOTAL_STUDY_TIME: "本次累计作业时长",
@@ -302,9 +312,13 @@ export const translations = {
     },
     [Language.TW]: {
         APP_TITLE: "末端番茄鐘",
+        NAVIGATION: "導覽",
+        STATUS_ONLINE: "線上",
+        STATUS_OFFLINE: "離線",
+        UNKNOWN_TRACK: "未知曲目",
+        UNKNOWN_ARTIST: "未知藝術家",
         DASHBOARD: "總控台",
         SYSTEM_CONFIG: "系統設定",
-        SYSTEM_TIME: "系統時間",
 
         WORK_DURATION: "作業週期 (分)",
         SHORT_BREAK_DURATION: "短程維護 (分)",
@@ -350,7 +364,6 @@ export const translations = {
         SWITCH_TO_LOCAL: "切換至本機",
         ONLINE_MODE: "線上",
         LOCAL_MODE: "本機",
-        ONLINE_STREAM: "線上串流",
         CONNECTING: "正在連接衛星訊號...",
         CONNECTION_LOST: "連線中斷",
         PLAYLIST_UNAVAILABLE: "歌單無效或為空",
@@ -391,7 +404,6 @@ export const translations = {
         ADD_TASK_PLACEHOLDER: "輸入任務指令...",
         ADD_TASK: "新增",
         NO_TASKS: "無目前任務",
-        TASKS_CLEARED: "任務清單已清空",
         CLEAR_COMPLETED: "清除已完成",
         CAPACITY: "容量",
         CAPACITY_REACHED: "容量已滿",
@@ -416,6 +428,7 @@ export const translations = {
         ADD_TRACKS: "新增曲目",
         DELETE_TRACK: "刪除曲目",
         OFFLINE_MODE_ONLY: "離線中 - 僅支援本機模式",
+        LOCAL_PLAYBACK_ERROR: "無法播放該本地音訊檔案",
         NETWORK_RESTORED: "網路已恢復",
         ONLINE_MODE_AVAILABLE: "線上模式現已可用",
         SWITCH: "切換",
@@ -437,9 +450,11 @@ export const translations = {
         ERROR_BOUNDARY_TITLE: "系統異常",
         ERROR_BOUNDARY_MESSAGE: "介面發生錯誤。重新整理頁面可恢復工作階段。",
         ERROR_BOUNDARY_RELOAD: "重新整理",
+        SETTINGS_LOAD_FAILED: "設定面板載入失敗",
+        RETRY: "重試",
+        TASKS_PERSIST_FAILED: "任務儲存失敗",
 
         pwa_updated: "新版本已就緒，重新整理即可使用。",
-        pwa_offline: "離線模式",
         CLOSE: "關閉",
 
         TOTAL_STUDY_TIME: "本次累計作業時長",
@@ -450,9 +465,13 @@ export const translations = {
     },
     [Language.JA]: {
         APP_TITLE: "エンドフィールド ポモドーロ",
+        NAVIGATION: "ナビゲーション",
+        STATUS_ONLINE: "オンライン",
+        STATUS_OFFLINE: "オフライン",
+        UNKNOWN_TRACK: "不明なトラック",
+        UNKNOWN_ARTIST: "不明なアーティスト",
         DASHBOARD: "ダッシュボード",
         SYSTEM_CONFIG: "システム設定",
-        SYSTEM_TIME: "システム時間",
 
         WORK_DURATION: "作業サイクル (分)",
         SHORT_BREAK_DURATION: "短い休憩 (分)",
@@ -501,7 +520,6 @@ export const translations = {
         SWITCH_TO_LOCAL: "ローカルに切替",
         ONLINE_MODE: "オンライン",
         LOCAL_MODE: "ローカル",
-        ONLINE_STREAM: "オンラインストリーム",
         CONNECTING: "衛星信号に接続中...",
         CONNECTION_LOST: "接続が切断されました",
         PLAYLIST_UNAVAILABLE: "プレイリストが無効か空です",
@@ -542,7 +560,6 @@ export const translations = {
         ADD_TASK_PLACEHOLDER: "タスクを入力...",
         ADD_TASK: "追加",
         NO_TASKS: "アクティブなタスクなし",
-        TASKS_CLEARED: "すべてのタスクを削除しました",
         CLEAR_COMPLETED: "完了済みを削除",
         CAPACITY: "容量",
         CAPACITY_REACHED: "容量が上限に達しました",
@@ -567,6 +584,7 @@ export const translations = {
         ADD_TRACKS: "曲を追加",
         DELETE_TRACK: "曲を削除",
         OFFLINE_MODE_ONLY: "オフライン - ローカルモードのみ",
+        LOCAL_PLAYBACK_ERROR: "ローカル音声ファイルを再生できません",
         NETWORK_RESTORED: "ネットワークが復旧しました",
         ONLINE_MODE_AVAILABLE: "オンラインモードが利用可能です",
         SWITCH: "切替",
@@ -589,10 +607,12 @@ export const translations = {
         ERROR_BOUNDARY_MESSAGE:
             "インターフェースがクラッシュしました。再読み込みでセッションを復元します。",
         ERROR_BOUNDARY_RELOAD: "再読み込み",
+        SETTINGS_LOAD_FAILED: "設定パネルの読み込みに失敗しました",
+        RETRY: "再試行",
+        TASKS_PERSIST_FAILED: "タスクを保存できませんでした",
 
         pwa_updated:
             "新しいバージョンが利用可能です。再読み込みすると適用されます。",
-        pwa_offline: "オフラインモード",
         CLOSE: "閉じる",
 
         TOTAL_STUDY_TIME: "今回の累計作業時間",
@@ -603,9 +623,13 @@ export const translations = {
     },
     [Language.KO]: {
         APP_TITLE: "엔드필드 포모도로",
+        NAVIGATION: "내비게이션",
+        STATUS_ONLINE: "온라인",
+        STATUS_OFFLINE: "오프라인",
+        UNKNOWN_TRACK: "알 수 없는 트랙",
+        UNKNOWN_ARTIST: "알 수 없는 아티스트",
         DASHBOARD: "대시보드",
         SYSTEM_CONFIG: "시스템 설정",
-        SYSTEM_TIME: "시스템 시간",
 
         WORK_DURATION: "작업 주기 (분)",
         SHORT_BREAK_DURATION: "짧은 휴식 (분)",
@@ -653,7 +677,6 @@ export const translations = {
         SWITCH_TO_LOCAL: "로컬로 전환",
         ONLINE_MODE: "온라인",
         LOCAL_MODE: "로컬",
-        ONLINE_STREAM: "온라인 스트림",
         CONNECTING: "위성 신호에 연결 중...",
         CONNECTION_LOST: "연결이 끊어졌습니다",
         PLAYLIST_UNAVAILABLE: "플레이리스트가 유효하지 않거나 비어 있습니다",
@@ -694,7 +717,6 @@ export const translations = {
         ADD_TASK_PLACEHOLDER: "작업 입력...",
         ADD_TASK: "추가",
         NO_TASKS: "진행 중인 작업 없음",
-        TASKS_CLEARED: "모든 작업이 삭제되었습니다",
         CLEAR_COMPLETED: "완료 항목 삭제",
         CAPACITY: "용량",
         CAPACITY_REACHED: "용량이 가득 찼습니다",
@@ -719,6 +741,7 @@ export const translations = {
         ADD_TRACKS: "곡 추가",
         DELETE_TRACK: "곡 삭제",
         OFFLINE_MODE_ONLY: "오프라인 - 로컬 모드만 가능",
+        LOCAL_PLAYBACK_ERROR: "로컬 오디오 파일을 재생할 수 없습니다",
         NETWORK_RESTORED: "네트워크가 복구되었습니다",
         ONLINE_MODE_AVAILABLE: "온라인 모드를 사용할 수 있습니다",
         SWITCH: "전환",
@@ -741,9 +764,11 @@ export const translations = {
         ERROR_BOUNDARY_MESSAGE:
             "인터페이스가 충돌했습니다. 새로고침하면 세션이 복구됩니다.",
         ERROR_BOUNDARY_RELOAD: "새로고침",
+        SETTINGS_LOAD_FAILED: "설정 패널을 불러오지 못했습니다",
+        RETRY: "재시도",
+        TASKS_PERSIST_FAILED: "작업을 저장할 수 없습니다",
 
         pwa_updated: "새 버전이 준비되었습니다. 새로고침하면 적용됩니다.",
-        pwa_offline: "오프라인 모드",
         CLOSE: "닫기",
 
         TOTAL_STUDY_TIME: "이번 누적 작업 시간",
@@ -755,9 +780,21 @@ export const translations = {
 };
 
 export type TranslationKey = keyof (typeof translations)["EN"];
+export type Translator = (key: TranslationKey) => string;
 
-export const useTranslation = (lang: Language) => {
-    return (key: TranslationKey) => {
-        return translations[lang][key] || key;
-    };
+const createTranslator =
+    (lang: Language): Translator =>
+    (key: TranslationKey) =>
+        translations[lang][key] || key;
+
+const translators: Record<Language, Translator> = {
+    [Language.EN]: createTranslator(Language.EN),
+    [Language.CN]: createTranslator(Language.CN),
+    [Language.TW]: createTranslator(Language.TW),
+    [Language.JA]: createTranslator(Language.JA),
+    [Language.KO]: createTranslator(Language.KO),
 };
+
+export const getTranslator = (lang: Language): Translator => translators[lang];
+
+export const useTranslation = (lang: Language): Translator => translators[lang];

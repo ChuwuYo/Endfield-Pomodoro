@@ -1,58 +1,84 @@
-import React from "react";
+import type React from "react";
+import { Suspense, useState } from "react";
+import { DEFAULT_THEME } from "../config/themes";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { ThemePreset } from "../types";
-import {
-    AbyssalGrid,
-    AzureForeground,
-    AzureGrid,
-    IndustrialForeground,
-    IndustrialGrid,
-    MatrixRain,
-    MikuBackgroundLayer,
-    NeonGrid,
-    OriginForeground,
-    OriginGrid,
-    TacticalForeground,
-    TacticalGrid,
-} from "./themes";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { getThemeSlots } from "./themes/registry";
 
-const BACKGROUND_LAYERS: Record<ThemePreset, React.FC> = {
-    [ThemePreset.ORIGIN]: OriginGrid,
-    [ThemePreset.ABYSSAL]: AbyssalGrid,
-    [ThemePreset.NEON]: NeonGrid,
-    [ThemePreset.MATRIX]: MatrixRain,
-    [ThemePreset.TACTICAL]: TacticalGrid,
-    [ThemePreset.INDUSTRIAL]: IndustrialGrid,
-    [ThemePreset.AZURE]: AzureGrid,
-    [ThemePreset.MIKU]: MikuBackgroundLayer,
-};
-
-const FOREGROUND_LAYERS: Partial<Record<ThemePreset, React.FC>> = {
-    [ThemePreset.ORIGIN]: OriginForeground,
-    [ThemePreset.TACTICAL]: TacticalForeground,
-    [ThemePreset.INDUSTRIAL]: IndustrialForeground,
-    [ThemePreset.AZURE]: AzureForeground,
-};
+const FALLBACK_EMPTY = () => null;
 
 export const BackgroundLayer: React.FC<{ theme?: ThemePreset }> = ({
-    theme = ThemePreset.ORIGIN,
+    theme,
 }) => {
-    const Background = BACKGROUND_LAYERS[theme] ?? OriginGrid;
+    const resolvedTheme = theme ?? DEFAULT_THEME;
+    const [retryNonce, setRetryNonce] = useState(0);
+    const { Background } = getThemeSlots(resolvedTheme);
 
     return (
-        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-            <Background />
+        <div
+            className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
+            aria-hidden="true"
+        >
+            <ErrorBoundary
+                key={`${resolvedTheme}-${retryNonce}`}
+                fallback={FALLBACK_EMPTY}
+                retryOnOnline
+                onReset={() => setRetryNonce((n) => n + 1)}
+            >
+                <Suspense fallback={null}>
+                    <Background />
+                </Suspense>
+            </ErrorBoundary>
         </div>
     );
 };
 
 export const ForegroundLayer: React.FC<{ theme?: ThemePreset }> = ({
-    theme = ThemePreset.ORIGIN,
+    theme,
 }) => {
     const isMobile = useIsMobile();
+    const resolvedTheme = theme ?? DEFAULT_THEME;
+    const [retryNonce, setRetryNonce] = useState(0);
 
     if (isMobile) return null;
 
-    const Foreground = FOREGROUND_LAYERS[theme];
-    return Foreground ? <Foreground /> : null;
+    const { Foreground } = getThemeSlots(resolvedTheme);
+    if (!Foreground) return null;
+
+    return (
+        <ErrorBoundary
+            key={`${resolvedTheme}-${retryNonce}`}
+            fallback={FALLBACK_EMPTY}
+            retryOnOnline
+            onReset={() => setRetryNonce((n) => n + 1)}
+        >
+            <Suspense fallback={null}>
+                <Foreground />
+            </Suspense>
+        </ErrorBoundary>
+    );
+};
+
+export const DecorationLayer: React.FC<{
+    theme?: ThemePreset;
+    footerHeight: number;
+}> = ({ theme, footerHeight }) => {
+    const resolvedTheme = theme ?? DEFAULT_THEME;
+    const [retryNonce, setRetryNonce] = useState(0);
+    const { Decorations } = getThemeSlots(resolvedTheme);
+    if (!Decorations) return null;
+
+    return (
+        <ErrorBoundary
+            key={`${resolvedTheme}-${retryNonce}`}
+            fallback={FALLBACK_EMPTY}
+            retryOnOnline
+            onReset={() => setRetryNonce((n) => n + 1)}
+        >
+            <Suspense fallback={null}>
+                <Decorations footerHeight={footerHeight} />
+            </Suspense>
+        </ErrorBoundary>
+    );
 };

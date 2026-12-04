@@ -11,9 +11,27 @@ import { useTranslation } from "../utils/i18n";
 import MusicPlayer from "./MusicPlayer";
 import PlayerInterface from "./PlayerInterface";
 import { useSnackbar } from "./snackbar";
-import { Panel } from "./ui";
+import { Icon, Panel } from "./ui";
 
 const NETWORK_RESTORED_SNACKBAR_ID = "network-restored";
+
+const readStoredAudioSource = (): "local" | "online" => {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEYS.AUDIO_SOURCE);
+        return saved === "local" || saved === "online" ? saved : "online";
+    } catch (error) {
+        console.error("Failed to read audio source", error);
+        return "online";
+    }
+};
+
+const writeStoredAudioSource = (source: "local" | "online"): void => {
+    try {
+        localStorage.setItem(STORAGE_KEYS.AUDIO_SOURCE, source);
+    } catch (error) {
+        console.error("Failed to persist audio source", error);
+    }
+};
 
 const AudioPlayer: React.FC<{
     language: Language;
@@ -25,17 +43,23 @@ const AudioPlayer: React.FC<{
     const fileInputRef = useRef<HTMLInputElement>(null);
     const itemRefs = useRef<Map<number, HTMLLIElement>>(new Map());
 
-    const [audioSource, setAudioSource] = useState<"local" | "online">(() => {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.AUDIO_SOURCE);
-            return saved === "local" || saved === "online" ? saved : "online";
-        } catch (error) {
-            console.error("Failed to read audio source", error);
-            return "online";
-        }
-    });
+    const [audioSource, setAudioSource] = useState<"local" | "online">(
+        readStoredAudioSource,
+    );
 
-    const localPlayer = useLocalPlayer(audioSource === "local");
+    const handleLocalPlaybackError = useCallback(() => {
+        if (audioSource !== "local") return;
+        snackbar.show({
+            id: "local-playback-error",
+            messageKey: "LOCAL_PLAYBACK_ERROR",
+            tone: "warning",
+        });
+    }, [audioSource, snackbar]);
+
+    const localPlayer = useLocalPlayer(
+        audioSource === "local",
+        handleLocalPlaybackError,
+    );
 
     const localTrack = localPlayer.currentTrack;
     useMediaSession({
@@ -72,12 +96,14 @@ const AudioPlayer: React.FC<{
     }, [audioSource, localPlayer.playlist]);
 
     useEffect(() => {
-        try {
-            localStorage.setItem(STORAGE_KEYS.AUDIO_SOURCE, audioSource);
-        } catch (error) {
-            console.error("Failed to persist audio source", error);
-        }
+        writeStoredAudioSource(audioSource);
     }, [audioSource]);
+
+    const [showPlaylist, setShowPlaylist] = useState(false);
+    const isLocalPlaylistOpen = showPlaylist && audioSource === "local";
+    const playlistModalRef = useRef<HTMLDivElement>(null);
+    const closePlaylist = useCallback(() => setShowPlaylist(false), []);
+    useModalA11y(isLocalPlaylistOpen, closePlaylist, playlistModalRef);
 
     // 初始值为 true，使首次渲染即离线时按在线→离线处理
     const prevOnlineRef = useRef(true);
@@ -101,7 +127,10 @@ const AudioPlayer: React.FC<{
                 tone: "info",
                 action: {
                     textKey: "SWITCH_TO_ONLINE",
-                    onClick: () => setAudioSource("online"),
+                    onClick: () => {
+                        setShowPlaylist(false);
+                        setAudioSource("online");
+                    },
                 },
             });
         }
@@ -109,30 +138,30 @@ const AudioPlayer: React.FC<{
         prevOnlineRef.current = isOnline;
     }, [isOnline, audioSource, snackbar, isOnlinePlaying]);
 
-    const [showPlaylist, setShowPlaylist] = useState(false);
-    const playlistModalRef = useRef<HTMLDivElement>(null);
-    const closePlaylist = useCallback(() => setShowPlaylist(false), []);
-    useModalA11y(showPlaylist, closePlaylist, playlistModalRef);
-
     useEffect(() => {
-        if (showPlaylist && localPlayer.currentIndex >= 0) {
+        if (isLocalPlaylistOpen && localPlayer.currentIndex >= 0) {
             const rafId = requestAnimationFrame(() => {
                 const itemEl = itemRefs.current.get(localPlayer.currentIndex);
                 if (itemEl) {
                     itemEl.scrollIntoView({
-                        behavior: "smooth",
+                        behavior: window.matchMedia?.(
+                            "(prefers-reduced-motion: reduce)",
+                        ).matches
+                            ? "auto"
+                            : "smooth",
                         block: "center",
                     });
                 }
             });
             return () => cancelAnimationFrame(rafId);
         }
-    }, [showPlaylist, localPlayer.currentIndex]);
+    }, [isLocalPlaylistOpen, localPlayer.currentIndex]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
-            localPlayer.addFiles(Array.from(e.target.files));
+            void localPlayer.addFiles(Array.from(e.target.files));
         }
+        e.target.value = "";
     };
 
     return (
@@ -144,11 +173,12 @@ const AudioPlayer: React.FC<{
                     <button
                         onClick={() => {
                             if (!isOnline && audioSource === "local") return;
+                            setShowPlaylist(false);
                             setAudioSource((prev) =>
                                 prev === "local" ? "online" : "local",
                             );
                         }}
-                        className={`px-2 py-0.5 text-ui-2xs font-ui-mono border transition-colors rounded-sm uppercase tracking-ui-wider ${
+                        className={`relative px-2 py-0.5 text-ui-2xs font-ui-mono border transition-colors rounded-sm uppercase tracking-ui-wider after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] ${
                             !isOnline && audioSource === "local"
                                 ? "border-theme-highlight/30 text-theme-dim/50 cursor-not-allowed"
                                 : "border-theme-highlight/50 text-theme-dim hover:text-theme-primary hover:border-theme-primary cursor-pointer"
@@ -212,7 +242,7 @@ const AudioPlayer: React.FC<{
                         onPlaylistToggle={() => setShowPlaylist(true)}
                     />
 
-                    {showPlaylist &&
+                    {isLocalPlaylistOpen &&
                         createPortal(
                             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
                                 <div
@@ -226,23 +256,26 @@ const AudioPlayer: React.FC<{
                                     aria-modal="true"
                                     aria-labelledby="local-playlist-title"
                                     tabIndex={-1}
-                                    className="w-full max-w-lg bg-theme-base/95 border border-theme-primary/50 shadow-[0_0_50px_rgba(0,0,0,0.8)] relative flex flex-col max-h-[80vh] backdrop-blur-xl z-10 outline-none"
+                                    className="ef-modal-enter w-full max-w-lg bg-theme-base/95 border border-theme-primary/50 shadow-[0_0_50px_rgba(0,0,0,0.8)] relative flex flex-col max-h-[80dvh] z-10 outline-none"
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <div className="flex items-center justify-between p-4 border-b border-theme-highlight bg-theme-surface/50">
-                                        <h3
+                                        <h2
                                             id="local-playlist-title"
                                             className="font-ui-mono text-ui-sm uppercase text-theme-primary tracking-ui-widest"
                                         >
                                             {t("PLAYLIST_TITLE")}
-                                        </h3>
+                                        </h2>
                                         <button
                                             onClick={closePlaylist}
-                                            className="text-theme-dim hover:text-theme-primary p-1 cursor-pointer"
+                                            className="text-theme-dim hover:text-theme-primary p-1 min-w-[24px] min-h-[24px] inline-flex items-center justify-center cursor-pointer"
                                             aria-label={t("CLOSE_PLAYLIST")}
                                             title={t("CLOSE_PLAYLIST")}
                                         >
-                                            <i className="ri-close-line icon-ui-xl"></i>
+                                            <Icon
+                                                name="ri-close-line"
+                                                className="icon-ui-xl"
+                                            />
                                         </button>
                                     </div>
 
@@ -271,7 +304,7 @@ const AudioPlayer: React.FC<{
                                                                         idx,
                                                                     );
                                                             }}
-                                                            className={`flex items-start p-3 border border-transparent hover:bg-theme-highlight/20 hover:border-theme-highlight/50 transition-all duration-200 group ${idx === localPlayer.currentIndex ? "bg-theme-primary/10 border-theme-primary/30" : ""}`}
+                                                            className={`flex items-start p-3 border border-transparent hover:bg-theme-highlight/20 hover:border-theme-highlight/50 transition-colors duration-200 group ${idx === localPlayer.currentIndex ? "bg-theme-primary/10 border-theme-primary/30" : ""}`}
                                                         >
                                                             <button
                                                                 type="button"
@@ -324,7 +357,10 @@ const AudioPlayer: React.FC<{
                                                                     localPlayer.currentIndex &&
                                                                     localPlayer.isPlaying && (
                                                                         <span className="text-ui-xs text-theme-primary animate-pulse ml-2 flex items-center flex-shrink-0">
-                                                                            <i className="ri-rhythm-line icon-ui-md"></i>
+                                                                            <Icon
+                                                                                name="ri-rhythm-line"
+                                                                                className="icon-ui-md"
+                                                                            />
                                                                         </span>
                                                                     )}
                                                             </button>
@@ -337,13 +373,16 @@ const AudioPlayer: React.FC<{
                                                                         idx,
                                                                     );
                                                                 }}
-                                                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-theme-dim hover:text-red-500 transition-all px-2 flex-shrink-0 self-center cursor-pointer"
+                                                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-theme-dim hover:text-red-500 transition-[opacity,color] duration-150 min-w-[24px] min-h-[24px] inline-flex items-center justify-center flex-shrink-0 self-center cursor-pointer"
                                                                 title={t(
                                                                     "DELETE_TRACK",
                                                                 )}
                                                                 aria-label={`${t("DELETE_TRACK")}: ${track.artist ? `${track.name} — ${track.artist}` : track.name}`}
                                                             >
-                                                                <i className="ri-close-line icon-ui-lg"></i>
+                                                                <Icon
+                                                                    name="ri-close-line"
+                                                                    className="icon-ui-lg"
+                                                                />
                                                             </button>
                                                         </li>
                                                     ),
@@ -362,7 +401,7 @@ const AudioPlayer: React.FC<{
                                         </div>
                                         <button
                                             onClick={localPlayer.clearPlaylist}
-                                            className="text-ui-xs font-ui-mono px-3 py-1 text-red-500/70 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                            className="text-ui-xs font-ui-mono px-3 py-1 min-h-[24px] text-red-500/70 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                                             disabled={
                                                 localPlayer.playlist.length ===
                                                 0
@@ -374,9 +413,12 @@ const AudioPlayer: React.FC<{
                                             onClick={() =>
                                                 fileInputRef.current?.click()
                                             }
-                                            className="text-ui-xs font-ui-mono border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-black px-4 py-1 transition-all uppercase flex items-center gap-1 cursor-pointer"
+                                            className="text-ui-xs font-ui-mono border border-theme-primary text-theme-primary hover:bg-theme-primary hover:text-black px-4 py-1 min-h-[24px] transition-colors duration-150 uppercase flex items-center gap-1 cursor-pointer"
                                         >
-                                            <i className="ri-add-line icon-ui-md"></i>
+                                            <Icon
+                                                name="ri-add-line"
+                                                className="icon-ui-md"
+                                            />
                                             {t("ADD_TRACKS")}
                                         </button>
                                     </div>

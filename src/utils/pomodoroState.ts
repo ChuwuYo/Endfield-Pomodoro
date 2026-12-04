@@ -6,10 +6,27 @@ export type PomodoroAdvanceResult = {
     nextSessionCount: number;
 };
 
+export type StoredTimerPayload =
+    | {
+          mode: TimerMode;
+          timeLeft: number;
+          isActive: true;
+          startTs: number;
+          totalSeconds?: number;
+      }
+    | {
+          mode: TimerMode;
+          timeLeft: number;
+          isActive: false;
+          startTs: null;
+          totalSeconds?: number;
+      };
 export type RestoredTimer = {
     mode?: TimerMode;
     timeLeft: number | null;
     isActive: boolean;
+    expired: boolean;
+    totalSeconds: number | null;
 };
 
 const TIMER_MODE_VALUES = new Set<string>(Object.values(TimerMode));
@@ -61,18 +78,29 @@ export const parseStoredTimerPayload = (
         typeof raw.startTs === "number" && Number.isFinite(raw.startTs)
             ? raw.startTs
             : null;
+    const roundedTotal =
+        typeof raw.totalSeconds === "number" &&
+        Number.isFinite(raw.totalSeconds)
+            ? Math.floor(raw.totalSeconds)
+            : 0;
+    const candidateTotal = roundedTotal >= 1 ? roundedTotal : null;
 
     let restoredTime: number | null = null;
     let restoredActive = false;
+    let expired = false;
 
     if (candidateTime != null) {
         let restored = candidateTime;
         if (candidateActive && candidateStart != null) {
-            const elapsed = Math.floor((now - candidateStart) / MS_PER_SECOND);
+            const elapsed = Math.max(
+                0,
+                Math.floor((now - candidateStart) / MS_PER_SECOND),
+            );
             restored = Math.max(0, candidateTime - elapsed);
         }
         restoredTime = restored;
         restoredActive = Boolean(candidateActive && restored > 0);
+        expired = Boolean(candidateActive && restored === 0);
     }
 
     if (candidateMode === undefined && restoredTime === null) return null;
@@ -81,6 +109,8 @@ export const parseStoredTimerPayload = (
         mode: candidateMode,
         timeLeft: restoredTime,
         isActive: restoredActive,
+        expired,
+        totalSeconds: candidateTotal,
     };
 };
 

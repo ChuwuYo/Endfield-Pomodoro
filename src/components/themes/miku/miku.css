@@ -10,9 +10,17 @@
     }
 }
 
-.animate-equalizer {
+html[data-theme="MIKU"] .animate-equalizer {
     height: 60%;
     transform-origin: bottom center;
     animation: equalizer 1s infinite ease-in-out alternate;
     animation-delay: calc(var(--bar-index) * -0.12s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="MIKU"] .animate-equalizer {
+        animation: none;
+        transform: scaleY(0.5);
+        opacity: 0.5;
+    }
 }

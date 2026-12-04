@@ -22,6 +22,7 @@ import {
 import { isPlaylistPopoverMountReady } from "../utils/playlistPopoverMount";
 import { shouldRestoreFocusAfterPopoverClose } from "../utils/popoverFocus";
 import PlayerInterface from "./PlayerInterface";
+import { Icon } from "./ui";
 
 interface MusicPlayerProps {
     config: MusicConfig;
@@ -33,12 +34,32 @@ interface MusicPlayerProps {
 const supportsPopoverApi = () =>
     typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
 
+const getTrackOverrideKey = (track: MusicTrack, index: number): string =>
+    track.url || (track.id ? `id:${track.id}` : `idx:${index}`);
+
+const runWithAbortSignal = async <T,>(
+    controller: AbortController,
+    externalSignal: AbortSignal | undefined,
+    task: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+    const onExternalAbort = () => controller.abort();
+    externalSignal?.addEventListener("abort", onExternalAbort, {
+        once: true,
+    });
+    try {
+        return await task(controller.signal);
+    } finally {
+        externalSignal?.removeEventListener("abort", onExternalAbort);
+    }
+};
+
 const MusicPlayer: React.FC<MusicPlayerProps> = ({
     config,
     language,
-    enabled = true,
+    enabled,
     onPlayingChange,
 }) => {
+    const resolvedEnabled = enabled ?? true;
     const t = useTranslation(language);
     const playlistPanelId = useId();
 
@@ -56,6 +77,13 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     const positionRafRef = useRef<number | null>(null);
     const errorCountRef = useRef(0);
     const trackFixAbortRef = useRef<AbortController | null>(null);
+    const wasPlayingRef = useRef(false);
+    const resumeAfterDowngradeFromRef = useRef<MusicTrack[] | null>(null);
+    const metingDataRef = useRef(metingData);
+
+    useEffect(() => {
+        metingDataRef.current = metingData;
+    }, [metingData]);
 
     useEffect(() => {
         return () => {
@@ -70,12 +98,11 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     );
 
     const playlist = useMemo(() => {
-        return metingData.map((item: MusicTrack) => ({
+        return metingData.map((item: MusicTrack, index: number) => ({
             id: item.id,
             name: item.name,
             artist: item.artist,
-            // 以原始 url 作为覆盖键：它必然存在且唯一，不依赖上游是否返回 id
-            url: urlOverrides[item.url] || item.url,
+            url: urlOverrides[getTrackOverrideKey(item, index)] || item.url,
             cover: item.cover,
             lrc: item.lrc,
         }));
@@ -93,6 +120,9 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
             console.warn(
                 "[MusicPlayer] Playlist playback failed consistently, switching to next API adapter for entire playlist...",
             );
+            if (wasPlayingRef.current) {
+                resumeAfterDowngradeFromRef.current = metingDataRef.current;
+            }
             setUrlOverrides({});
             retryWithNextAdapter();
             errorCountRef.current = 0;
@@ -102,61 +132,93 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     }, [retryWithNextAdapter]);
 
     const handleTrackFix = useCallback(
-        async (index: number): Promise<string | null> => {
+        async (
+            index: number,
+            _currentUrl?: string,
+            externalSignal?: AbortSignal,
+        ): Promise<string | null> => {
+            if (externalSignal?.aborted) return null;
             if (trackFixAbortRef.current) {
                 trackFixAbortRef.current.abort();
             }
             const controller = new AbortController();
             trackFixAbortRef.current = controller;
 
-            const track = metingData[index];
-            if (!track) return null;
+            return runWithAbortSignal(
+                controller,
+                externalSignal,
+                async (signal) => {
+                    const track = metingData[index];
+                    if (!track) return null;
 
-            if (!track.id || !track.url) {
-                return registerTrackFixFailure();
-            }
+                    if (!track.id) {
+                        return registerTrackFixFailure();
+                    }
 
-            const newUrl = await fetchTrackUrl(track.id, controller.signal);
+                    const newUrl = await fetchTrackUrl(track.id, signal);
 
-            if (controller.signal.aborted) return null;
+                    if (signal.aborted) return null;
 
-            if (newUrl) {
-                errorCountRef.current = 0;
-                setUrlOverrides((prev) => ({
-                    ...prev,
-                    [track.url]: newUrl,
-                }));
-                return newUrl;
-            }
+                    if (newUrl) {
+                        errorCountRef.current = 0;
+                        const key = getTrackOverrideKey(track, index);
+                        setUrlOverrides((prev) => ({
+                            ...prev,
+                            [key]: newUrl,
+                        }));
+                        return newUrl;
+                    }
 
-            console.warn(
-                `[MusicPlayer] Track fallback failed for: ${track.name}`,
+                    console.warn(
+                        `[MusicPlayer] Track fallback failed for: ${track.name}`,
+                    );
+
+                    return registerTrackFixFailure();
+                },
             );
-
-            return registerTrackFixFailure();
         },
         [metingData, fetchTrackUrl, registerTrackFixFailure],
     );
 
     const player = useOnlinePlayer(
         playlist,
-        false,
-        enabled && !dataLoading,
+        resolvedEnabled && !dataLoading,
         handleTrackFix,
         handleTrackPlayable,
     );
 
     useEffect(() => {
+        wasPlayingRef.current = player.isPlaying;
         onPlayingChange?.(player.isPlaying);
     }, [player.isPlaying, onPlayingChange]);
 
+    const playOnline = player.play;
+    useEffect(() => {
+        if (dataError) {
+            resumeAfterDowngradeFromRef.current = null;
+            return;
+        }
+        if (
+            resolvedEnabled &&
+            !dataLoading &&
+            metingData.length > 0 &&
+            resumeAfterDowngradeFromRef.current !== null &&
+            metingData !== resumeAfterDowngradeFromRef.current
+        ) {
+            resumeAfterDowngradeFromRef.current = null;
+            playOnline();
+        }
+    }, [resolvedEnabled, dataLoading, dataError, metingData, playOnline]);
+
     const mediaSessionSong = player.currentSong;
+    const mediaSessionTitle = mediaSessionSong?.name || t("UNKNOWN_TRACK");
+    const mediaSessionArtist = mediaSessionSong?.artist || t("UNKNOWN_ARTIST");
     useMediaSession({
-        enabled: enabled && !dataLoading && !dataError,
+        enabled: resolvedEnabled && !dataLoading && !dataError,
         track: mediaSessionSong
             ? {
-                  title: mediaSessionSong.name,
-                  artist: mediaSessionSong.artist,
+                  title: mediaSessionTitle,
+                  artist: mediaSessionArtist,
                   cover: mediaSessionSong.cover,
               }
             : null,
@@ -251,6 +313,10 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         Boolean(player.currentSong),
     );
 
+    if (!playlistUiReady && isListOpen && supportsPopoverApi()) {
+        setIsListOpen(false);
+    }
+
     useEffect(() => {
         if (!playlistUiReady) return;
         const el = popoverRef.current;
@@ -319,15 +385,36 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         } else {
             applyPlaylistPlacement();
         }
-        const onReposition = () => {
-            applyPlaylistPlacement();
-            popoverRef.current?.classList.add(PLAYLIST_POSITIONED_CLASS);
+        let rafId: number | null = null;
+        const scheduleReposition = () => {
+            if (rafId != null) return;
+            rafId = requestAnimationFrame(() => {
+                rafId = null;
+                applyPlaylistPlacement();
+                popoverRef.current?.classList.add(PLAYLIST_POSITIONED_CLASS);
+            });
         };
-        window.addEventListener("resize", onReposition);
-        window.addEventListener("scroll", onReposition, true);
+        const onScroll = (event: Event) => {
+            const target = event.target;
+            if (
+                target instanceof Node &&
+                popoverRef.current?.contains(target)
+            ) {
+                return;
+            }
+            scheduleReposition();
+        };
+        window.addEventListener("resize", scheduleReposition, {
+            passive: true,
+        });
+        window.addEventListener("scroll", onScroll, {
+            capture: true,
+            passive: true,
+        });
         return () => {
-            window.removeEventListener("resize", onReposition);
-            window.removeEventListener("scroll", onReposition, true);
+            if (rafId != null) cancelAnimationFrame(rafId);
+            window.removeEventListener("resize", scheduleReposition);
+            window.removeEventListener("scroll", onScroll, { capture: true });
         };
     }, [
         isListOpen,
@@ -339,9 +426,14 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     useEffect(() => {
         if (!isListOpen) return;
         const rafId = requestAnimationFrame(() => {
-            itemRefs.current
-                .get(player.currentIndex)
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            itemRefs.current.get(player.currentIndex)?.scrollIntoView({
+                behavior: window.matchMedia?.(
+                    "(prefers-reduced-motion: reduce)",
+                ).matches
+                    ? "auto"
+                    : "smooth",
+                block: "center",
+            });
         });
         return () => cancelAnimationFrame(rafId);
     }, [isListOpen, player.currentIndex]);
@@ -364,9 +456,14 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
             dataError === MusicDataError.PLAYLIST_UNAVAILABLE;
         return (
             <div className="flex flex-col items-center justify-center h-full text-red-500">
-                <i
-                    className={`${isPlaylistProblem ? "ri-play-list-line" : "ri-error-warning-line"} icon-ui-xl mb-1`}
-                ></i>
+                <Icon
+                    name={
+                        isPlaylistProblem
+                            ? "ri-play-list-line"
+                            : "ri-error-warning-line"
+                    }
+                    className="icon-ui-xl mb-1"
+                />
                 <div className="text-ui-xs font-ui-mono">
                     {t(
                         isPlaylistProblem
@@ -381,13 +478,13 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     if (!player.currentSong) {
         return (
             <div className="flex flex-col items-center justify-center h-full text-theme-dim">
-                <i className="ri-disc-line icon-ui-xl mb-1"></i>
+                <Icon name="ri-disc-line" className="icon-ui-xl mb-1" />
                 <div className="text-ui-xs font-ui-mono">{t("NO_TRACK")}</div>
             </div>
         );
     }
 
-    const playlistPanel = (
+    const playlistPanel = isListOpen ? (
         <>
             <div className="playlist-dropdown__header">
                 <span>
@@ -396,61 +493,71 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 <button
                     type="button"
                     onClick={closePlaylist}
-                    className="hover:text-theme-primary cursor-pointer"
+                    className="hover:text-theme-primary min-w-[24px] min-h-[24px] inline-flex items-center justify-center cursor-pointer"
                     aria-label={t("CLOSE_PLAYLIST")}
                     title={t("CLOSE_PLAYLIST")}
                 >
-                    <i className="ri-close-line"></i>
+                    <Icon name="ri-close-line" />
                 </button>
             </div>
             <ul
                 className="playlist-dropdown__list"
                 style={{ scrollbarGutter: "stable" }}
             >
-                {playlist.map((song, index) => (
-                    <li
-                        key={song.id || song.url || index}
-                        ref={(el) => {
-                            if (el) itemRefs.current.set(index, el);
-                            else itemRefs.current.delete(index);
-                        }}
-                        className={`border-b border-theme-highlight/5 last:border-0 ${index === player.currentIndex ? "text-theme-primary bg-theme-primary/5" : "text-theme-text"}`}
-                    >
-                        <button
-                            type="button"
-                            className="flex w-full items-center p-2 hover:bg-theme-highlight/10 cursor-pointer text-ui-xs text-left bg-transparent border-0"
-                            onClick={() => {
-                                player.playTrack(index, true);
+                {playlist.map((song, index) => {
+                    const displayTitle = song.name || t("UNKNOWN_TRACK");
+                    return (
+                        <li
+                            key={song.id || song.url || index}
+                            ref={(el) => {
+                                if (el) itemRefs.current.set(index, el);
+                                else itemRefs.current.delete(index);
                             }}
-                            aria-current={
-                                index === player.currentIndex
-                                    ? "true"
-                                    : undefined
-                            }
-                            aria-label={
-                                song.artist
-                                    ? `${song.name} — ${song.artist}`
-                                    : song.name
-                            }
+                            className={`border-b border-theme-highlight/5 last:border-0 ${index === player.currentIndex ? "text-theme-primary bg-theme-primary/5" : "text-theme-text"}`}
                         >
-                            <span className="w-6 text-theme-dim font-ui-mono">
-                                {String(index + 1).padStart(2, "0")}
-                            </span>
-                            <span className="flex-1 truncate mr-2">
-                                {song.name}
-                            </span>
-                            <span className="text-theme-dim truncate max-w-[var(--size-track-meta)] text-right">
-                                {song.artist}
-                            </span>
-                            {index === player.currentIndex && (
-                                <i className="ri-volume-up-line ml-2 animate-pulse"></i>
-                            )}
-                        </button>
-                    </li>
-                ))}
+                            <button
+                                type="button"
+                                className="flex w-full items-center p-2 hover:bg-theme-highlight/10 cursor-pointer text-ui-xs text-left bg-transparent border-0"
+                                onClick={() => {
+                                    player.playTrack(index, true);
+                                }}
+                                aria-current={
+                                    index === player.currentIndex
+                                        ? "true"
+                                        : undefined
+                                }
+                                aria-label={
+                                    song.artist
+                                        ? `${displayTitle} — ${song.artist}`
+                                        : displayTitle
+                                }
+                            >
+                                <span className="w-6 text-theme-dim font-ui-mono">
+                                    {String(index + 1).padStart(2, "0")}
+                                </span>
+                                <span className="flex-1 truncate mr-2">
+                                    {displayTitle}
+                                </span>
+                                <span className="text-theme-dim truncate max-w-[var(--size-track-meta)] text-right">
+                                    {song.artist || t("UNKNOWN_ARTIST")}
+                                </span>
+                                {index === player.currentIndex && (
+                                    <Icon
+                                        name="ri-volume-up-line"
+                                        className={
+                                            player.isPlaying
+                                                ? "ml-2 animate-pulse"
+                                                : "ml-2"
+                                        }
+                                    />
+                                )}
+                            </button>
+                        </li>
+                    );
+                })}
             </ul>
         </>
-    );
+    ) : null;
 
     return (
         <div ref={rootRef} className="flex flex-col h-full w-full relative">
@@ -459,8 +566,8 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 currentTime={player.currentTime}
                 duration={player.duration}
                 volume={player.volume}
-                currentTrackName={player.currentSong.name}
-                currentArtist={player.currentSong.artist}
+                currentTrackName={player.currentSong.name || t("UNKNOWN_TRACK")}
+                currentArtist={player.currentSong.artist || t("UNKNOWN_ARTIST")}
                 coverUrl={player.currentSong.cover}
                 playlistCount={playlist.length}
                 currentIndex={player.currentIndex}
@@ -468,7 +575,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 language={language}
                 isLoading={player.isLoading}
                 onPlayPause={player.togglePlay}
-                onNext={() => player.handleNext()}
+                onNext={player.handleNext}
                 onPrev={player.handlePrev}
                 onSeek={player.seek}
                 onVolumeChange={player.setVolume}
@@ -485,7 +592,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     popover="auto"
                     className="playlist-dropdown"
                 >
-                    {playlistPanel}
+                    {isListOpen ? playlistPanel : null}
                 </div>
             ) : (
                 isListOpen && (

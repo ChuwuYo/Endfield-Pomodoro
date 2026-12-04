@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchWithTimeout, TimeoutError } from "./fetchWithTimeout";
+import {
+    fetchJsonWithTimeout,
+    fetchWithTimeout,
+    HttpError,
+    TimeoutError,
+} from "./fetchWithTimeout";
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -119,6 +124,92 @@ describe("fetchWithTimeout", () => {
         );
 
         expect(fetchMock).toHaveBeenCalled();
+        external.abort();
+
+        await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    });
+});
+
+describe("fetchJsonWithTimeout", () => {
+    it("resolves parsed JSON on 200 OK", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(
+                async () =>
+                    new Response(JSON.stringify({ ok: true }), { status: 200 }),
+            ),
+        );
+
+        await expect(
+            fetchJsonWithTimeout<{ ok: boolean }>(
+                "https://example.test",
+                {},
+                { timeoutMs: 1000 },
+            ),
+        ).resolves.toEqual({ ok: true });
+    });
+
+    it("rejects with HttpError on non-2xx response", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response("bad gateway", { status: 502 })),
+        );
+
+        await expect(
+            fetchJsonWithTimeout(
+                "https://example.test",
+                {},
+                { timeoutMs: 1000 },
+            ),
+        ).rejects.toMatchObject({ name: "HttpError", status: 502 });
+        await expect(
+            fetchJsonWithTimeout(
+                "https://example.test",
+                {},
+                { timeoutMs: 1000 },
+            ),
+        ).rejects.toBeInstanceOf(HttpError);
+    });
+
+    it("rejects with TimeoutError when response.json() stalls past timeoutMs", async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({
+                ok: true,
+                status: 200,
+                json: () => new Promise<unknown>(() => {}),
+            })),
+        );
+
+        const pending = fetchJsonWithTimeout(
+            "https://example.test",
+            {},
+            { timeoutMs: 50 },
+        );
+        const expectation =
+            expect(pending).rejects.toBeInstanceOf(TimeoutError);
+        await vi.advanceTimersByTimeAsync(50);
+        await expectation;
+    });
+
+    it("rejects with AbortError when externalSignal aborts during response.json()", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({
+                ok: true,
+                status: 200,
+                json: () => new Promise<unknown>(() => {}),
+            })),
+        );
+
+        const external = new AbortController();
+        const pending = fetchJsonWithTimeout(
+            "https://example.test",
+            {},
+            { timeoutMs: 5000, externalSignal: external.signal },
+        );
+        await Promise.resolve();
         external.abort();
 
         await expect(pending).rejects.toMatchObject({ name: "AbortError" });

@@ -31,7 +31,6 @@ vi.mock("../hooks/useMusicData", () => ({
 vi.mock("../hooks/useOnlinePlayer", () => ({
     useOnlinePlayer: (
         playlist: { name: string; artist: string; cover: string }[],
-        _autoPlay: boolean,
         enabled: boolean,
         onTrackFix?: TrackFix,
         onTrackPlayable?: () => void,
@@ -48,8 +47,9 @@ vi.mock("../hooks/useOnlinePlayer", () => ({
             volume: 0.5,
             playMode: "sequence",
             isLoading: false,
-            error: null,
             togglePlay: vi.fn(),
+            play: vi.fn(),
+            pause: vi.fn(),
             handleNext: vi.fn(),
             handlePrev: vi.fn(),
             seek: vi.fn(),

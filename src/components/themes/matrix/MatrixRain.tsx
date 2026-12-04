@@ -8,9 +8,9 @@ const generateMatrixColumns = () => {
     return Array.from({ length: 40 }).map((_, i) => ({
         id: i,
         left: i * 2.5,
-        delay: -random1[i] * 5,
-        duration: 2 + random2[i] * 3,
-        chars: charRandoms[i]
+        delay: -(random1[i] ?? 0) * 5,
+        duration: 2 + (random2[i] ?? 0) * 3,
+        chars: (charRandoms[i] ?? [])
             .map((r) => String.fromCharCode(0x30a0 + r * 96))
             .join("\n"),
     }));

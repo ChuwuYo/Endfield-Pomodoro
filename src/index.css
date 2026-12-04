@@ -1,11 +1,5 @@
 @import "tailwindcss";
 
-@import "@fontsource/jetbrains-mono/latin-400.css";
-@import "@fontsource/jetbrains-mono/latin-700.css";
-@import "@fontsource/rajdhani/latin-500.css";
-@import "@fontsource/rajdhani/latin-600.css";
-@import "@fontsource/rajdhani/latin-700.css";
-
 @theme {
   --font-mono: "JetBrains Mono", var(--font-cjk), monospace;
   --font-sans: "Rajdhani", var(--font-cjk), sans-serif;
@@ -53,14 +47,19 @@ html[lang="ko"] {
   --ui-scale: 0.9;
   --ui-root-font-size: 15px;
 
+  --motion-fast: 150ms;
+  --motion-normal: 200ms;
+  --motion-slow: 300ms;
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
   --color-base: #e5e5e5;
   --color-surface: #d4d4d4;
   --color-highlight: #a3a3a3;
   --color-primary: #f97316;
-  --color-secondary: #f6ff00;
-  --color-accent: #ffd1f6;
+  --color-secondary: #a16207;
+  --color-accent: #44403c;
   --color-text: #141414;
-  --color-dim: #7a7a7a;
+  --color-dim: #5b5b5b;
   --color-success: #16a34a;
   --color-error: #dc2626;
 
@@ -228,7 +227,7 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 /* 纯图标按钮：flex 居中，避免 inline 图标受按钮 line-height strut 影响而视觉偏上 */
-button:has(> i:only-child) {
+button:has(> :is(i, svg):only-child) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -275,7 +274,9 @@ body {
   position: relative;
   background: color-mix(in srgb, var(--color-highlight) 20%, transparent);
   border: 1px solid var(--color-highlight);
-  transition: all 0.2s ease;
+  transition:
+    border-color var(--motion-normal) ease,
+    background-color var(--motion-normal) ease;
 }
 
 .checkbox-endfield:hover {
@@ -302,7 +303,10 @@ body {
   position: relative;
   border: 1.5px solid var(--color-dim);
   background: transparent;
-  transition: all 0.15s ease;
+  transition:
+    border-color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
 }
 
 .checkbox-box.checked {
@@ -375,8 +379,76 @@ body {
   }
 }
 
+@keyframes snackbar-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+@keyframes snackbar-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes snackbar-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dropdown-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .animate-snackbar-in {
-  animation: snackbar-in 300ms ease-out both;
+  animation: snackbar-in var(--motion-slow) var(--ease-out-quart) both;
+}
+
+.animate-snackbar-out {
+  animation: snackbar-out var(--motion-fast) var(--ease-out-quart) both;
+}
+
+.ef-dropdown-enter {
+  animation: dropdown-enter var(--motion-fast) var(--ease-out-quart) both;
+}
+
+.ef-modal-enter {
+  animation: modal-enter var(--motion-normal) var(--ease-out-quart) both;
 }
 
 .glow-conic-secondary {
@@ -397,18 +469,20 @@ body {
   position: absolute;
   top: 0;
   left: 0;
-  width: 0;
+  width: 100%;
   height: 100%;
   color: var(--color-primary);
-  overflow: hidden;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.45s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
 }
 
-.text-hover-fill:hover::before,
-.group:hover .text-hover-fill::before {
-  width: 100%;
-  filter: drop-shadow(0 0 5px var(--color-primary));
+@media (hover: hover) and (pointer: fine) {
+  .text-hover-fill:hover::before,
+  .group:hover .text-hover-fill::before {
+    clip-path: inset(0 0 0 0);
+    filter: drop-shadow(0 0 5px var(--color-primary));
+  }
 }
 
 ::view-transition-old(root),
@@ -429,7 +503,7 @@ html[data-vt="view"]::view-transition-new(root) {
 
 .playlist-dropdown {
   color: inherit;
-  background: transparent;
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
   -webkit-backdrop-filter: blur(calc(12px * var(--ui-scale)));
   backdrop-filter: blur(calc(12px * var(--ui-scale)));
   border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
@@ -446,6 +520,7 @@ html[data-vt="view"]::view-transition-new(root) {
 
 .playlist-dropdown.is-positioned {
   visibility: visible;
+  animation: dropdown-enter var(--motion-fast) var(--ease-out-quart) both;
 }
 
 .playlist-dropdown__header {
@@ -496,4 +571,37 @@ html[data-vt="view"]::view-transition-new(root) {
 [popover].playlist-dropdown:popover-open {
   display: flex;
   flex-direction: column;
+}
+
+html[data-page-hidden="true"] *,
+html[data-page-hidden="true"] *::before,
+html[data-page-hidden="true"] *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-flow-bg::before,
+  .animate-spin,
+  .animate-spin-slow,
+  .animate-spin-slow-linear-4s,
+  .animate-ping-slow,
+  .animate-pulse,
+  .animate-pulse-fast {
+    animation: none;
+  }
+
+  .animate-snackbar-in,
+  .playlist-dropdown.is-positioned,
+  .ef-dropdown-enter,
+  .ef-modal-enter {
+    animation: snackbar-fade var(--motion-fast) ease-out both;
+  }
+
+  .animate-snackbar-out {
+    animation: snackbar-fade-out var(--motion-fast) ease-out both;
+  }
+
+  .text-hover-fill::before {
+    transition: none;
+  }
 }

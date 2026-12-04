@@ -38,7 +38,10 @@ export const detectBrowserLanguage = (): Language => {
                 : [navigator.language]
             : [];
     for (const lang of browserLangs) {
-        const detected = detectFromTag(lang ?? "");
+        const raw = (lang ?? "").trim().toLowerCase();
+        if (!raw) continue;
+        if (raw.startsWith("en")) return Language.EN;
+        const detected = detectFromTag(raw);
         if (detected !== Language.EN) return detected;
     }
     return Language.EN;

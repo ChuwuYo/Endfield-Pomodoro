@@ -60,9 +60,14 @@ describe("languageLocale", () => {
         }
     });
 
-    it("picks the first non-English browser language", () => {
+    it("picks the first explicit browser language including English", () => {
         vi.spyOn(navigator, "languages", "get").mockReturnValue([
             "en-US",
+            "zh-TW",
+        ]);
+        expect(detectBrowserLanguage()).toBe(Language.EN);
+        vi.spyOn(navigator, "languages", "get").mockReturnValue([
+            "fr-FR",
             "zh-TW",
         ]);
         expect(detectBrowserLanguage()).toBe(Language.TW);

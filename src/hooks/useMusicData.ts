@@ -1,27 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { musicSourceKey } from "../config/musicConfig";
+import { type MusicConfig, musicSourceKey } from "../config/musicConfig";
 import { API_FETCH_DELAY_MS } from "../constants";
-import { MusicDataError } from "../types";
-import { fetchWithTimeout, TimeoutError } from "../utils/fetchWithTimeout";
+import { MusicDataError, type MusicTrack } from "../types";
+import {
+    fetchJsonWithTimeout,
+    HttpError,
+    TimeoutError,
+} from "../utils/fetchWithTimeout";
 import { EmptyPlaylistError, getAdapters } from "../utils/musicApiAdapters";
 import { useRetryOnReconnect } from "./useRetryOnReconnect";
 
-export interface MusicTrack {
-    /** 歌曲唯一标识符。如果不可用，可能为空字符串。 */
-    id: string;
-    name: string;
-    artist: string;
-    url: string;
-    cover: string;
-    lrc: string;
-    theme?: string;
-}
+export type { MusicTrack };
 
-interface UseMusicDataProps {
-    server: string;
-    type: string;
-    id: string;
-}
+type UseMusicDataProps = MusicConfig;
 
 const withoutSignal = (fetchOptions?: RequestInit): RequestInit => {
     const safeFetchOptions = { ...(fetchOptions || {}) };
@@ -29,6 +20,112 @@ const withoutSignal = (fetchOptions?: RequestInit): RequestInit => {
         delete safeFetchOptions.signal;
     }
     return safeFetchOptions;
+};
+
+type FetchPlaylistResult =
+    | { ok: true; tracks: MusicTrack[]; adapterIndex: number }
+    | { ok: false; aborted: boolean; error?: MusicDataError };
+
+const fetchPlaylistFromAdapters = async (
+    params: UseMusicDataProps,
+    adapterStartIndex: number,
+    signal: AbortSignal,
+): Promise<FetchPlaylistResult> => {
+    const adapters = getAdapters();
+    // 除空歌单外的请求或解析失败都按服务故障处理，不判定歌单无效
+    let sawServiceFailure = false;
+
+    for (let i = 0; i < adapters.length; i += 1) {
+        const adapterIndex = (adapterStartIndex + i) % adapters.length;
+        const adapter = adapters[adapterIndex];
+        if (!adapter || signal.aborted) return { ok: false, aborted: true };
+
+        try {
+            const url = adapter.buildUrl(params);
+            const data = await fetchJsonWithTimeout(
+                url,
+                withoutSignal(adapter.fetchOptions),
+                {
+                    externalSignal: signal,
+                    timeoutMs: adapter.timeoutMs,
+                },
+            );
+            if (signal.aborted) return { ok: false, aborted: true };
+
+            const tracks = adapter.parseResponse(data);
+            return { ok: true, tracks, adapterIndex };
+        } catch (err) {
+            if (signal.aborted) {
+                return { ok: false, aborted: true };
+            }
+            // 上游以 200 表示歌单无效/为空：不是服务故障，继续问下一个源
+            if (err instanceof EmptyPlaylistError) {
+                continue;
+            }
+            sawServiceFailure = true;
+            if (
+                err instanceof TimeoutError ||
+                (err instanceof DOMException && err.name === "AbortError")
+            ) {
+                continue;
+            }
+            console.warn("API adapter failed:", err);
+        }
+    }
+
+    return {
+        ok: false,
+        aborted: false,
+        error: sawServiceFailure
+            ? MusicDataError.SERVICE_UNAVAILABLE
+            : MusicDataError.PLAYLIST_UNAVAILABLE,
+    };
+};
+
+const fetchFallbackTrackUrl = async (
+    server: string,
+    trackId: string,
+    activeAdapterIndex: number | null,
+    signal?: AbortSignal,
+): Promise<string | null> => {
+    const adapters = getAdapters();
+    const otherAdapters = adapters.filter(
+        (_, index) => index !== activeAdapterIndex,
+    );
+    const targetAdapters = otherAdapters.length > 0 ? otherAdapters : adapters;
+
+    for (const adapter of targetAdapters) {
+        if (!adapter.buildTrackUrl) continue;
+        if (signal?.aborted) return null;
+
+        try {
+            const url = adapter.buildTrackUrl({ server, id: trackId });
+            const data = await fetchJsonWithTimeout(
+                url,
+                withoutSignal(adapter.fetchOptions),
+                {
+                    externalSignal: signal,
+                    timeoutMs: adapter.timeoutMs,
+                },
+            );
+            const tracks = adapter.parseResponse(data);
+            const firstUrl = tracks[0]?.url;
+            if (firstUrl) {
+                return firstUrl;
+            }
+        } catch (err) {
+            if (signal?.aborted) return null;
+            if (
+                err instanceof HttpError ||
+                err instanceof TimeoutError ||
+                (err instanceof DOMException && err.name === "AbortError")
+            ) {
+                continue;
+            }
+            console.warn("Track fallback fetch failed:", err);
+        }
+    }
+    return null;
 };
 
 export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
@@ -55,10 +152,15 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
     if (prevSourceKey !== sourceKey) {
         setPrevSourceKey(sourceKey);
         setAdapterStartIndex(0);
+        setAudioList([]);
+        setError(null);
+        setActiveAdapterIndex(null);
+        setLoading(hasSource);
     }
 
     useEffect(() => {
         if (!server || !type || !id) {
+            abortControllerRef.current?.abort();
             return;
         }
 
@@ -71,63 +173,20 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
             setError(null);
             setActiveAdapterIndex(null);
 
-            const adapters = getAdapters();
-            // 除空歌单外的请求或解析失败都按服务故障处理，不判定歌单无效
-            let sawServiceFailure = false;
-
-            for (let i = 0; i < adapters.length; i += 1) {
-                const adapterIndex = (adapterStartIndex + i) % adapters.length;
-                const adapter = adapters[adapterIndex];
-                if (controller.signal.aborted) return;
-
-                try {
-                    const url = adapter.buildUrl({ server, type, id });
-                    const response = await fetchWithTimeout(
-                        url,
-                        withoutSignal(adapter.fetchOptions),
-                        {
-                            externalSignal: controller.signal,
-                            timeoutMs: adapter.timeoutMs,
-                        },
-                    );
-
-                    if (!response.ok)
-                        throw new Error(`HTTP ${response.status}`);
-
-                    const data = await response.json();
-                    if (controller.signal.aborted) return;
-
-                    const tracks = adapter.parseResponse(data);
-
-                    setAudioList(tracks);
-                    setActiveAdapterIndex(adapterIndex);
-                    setLoading(false);
-                    return;
-                } catch (err) {
-                    if (controller.signal.aborted) {
-                        return;
-                    }
-                    // 上游以 200 表示歌单无效/为空：不是服务故障，继续问下一个源
-                    if (err instanceof EmptyPlaylistError) {
-                        continue;
-                    }
-                    sawServiceFailure = true;
-                    if (
-                        err instanceof TimeoutError ||
-                        (err instanceof DOMException &&
-                            err.name === "AbortError")
-                    ) {
-                        continue;
-                    }
-                    console.warn(`API adapter failed:`, err);
-                }
-            }
-
-            setError(
-                sawServiceFailure
-                    ? MusicDataError.SERVICE_UNAVAILABLE
-                    : MusicDataError.PLAYLIST_UNAVAILABLE,
+            const result = await fetchPlaylistFromAdapters(
+                { server, type, id },
+                adapterStartIndex,
+                controller.signal,
             );
+            if (controller.signal.aborted) return;
+            if (result.ok) {
+                setAudioList(result.tracks);
+                setActiveAdapterIndex(result.adapterIndex);
+                setLoading(false);
+                return;
+            }
+            if (result.aborted) return;
+            setError(result.error ?? MusicDataError.PLAYLIST_UNAVAILABLE);
             setLoading(false);
         };
 
@@ -148,64 +207,85 @@ export const useMusicData = ({ server, type, id }: UseMusicDataProps) => {
     );
 
     const fetchTrackUrl = useCallback(
-        async (
-            trackId: string,
-            signal?: AbortSignal,
-        ): Promise<string | null> => {
-            const adapters = getAdapters();
-            const otherAdapters = adapters.filter(
-                (_, index) => index !== activeAdapterIndex,
-            );
-            const targetAdapters =
-                otherAdapters.length > 0 ? otherAdapters : adapters;
-
-            for (const adapter of targetAdapters) {
-                if (!adapter.buildTrackUrl) continue;
-                if (signal?.aborted) return null;
-
-                try {
-                    const url = adapter.buildTrackUrl({ server, id: trackId });
-                    const response = await fetchWithTimeout(
-                        url,
-                        withoutSignal(adapter.fetchOptions),
-                        {
-                            externalSignal: signal,
-                            timeoutMs: adapter.timeoutMs,
-                        },
-                    );
-
-                    if (!response.ok) continue;
-
-                    const data = await response.json();
-                    const tracks = adapter.parseResponse(data);
-                    if (tracks.length > 0 && tracks[0].url) {
-                        return tracks[0].url;
-                    }
-                } catch (err) {
-                    if (signal?.aborted) return null;
-                    if (
-                        err instanceof DOMException &&
-                        err.name === "AbortError"
-                    ) {
-                        continue;
-                    }
-                    if (err instanceof TimeoutError) {
-                        continue;
-                    }
-                    console.warn("Track fallback fetch failed:", err);
-                }
-            }
-            return null;
-        },
+        (trackId: string, signal?: AbortSignal): Promise<string | null> =>
+            fetchFallbackTrackUrl(server, trackId, activeAdapterIndex, signal),
         [server, activeAdapterIndex],
     );
 
-    return {
-        audioList,
-        loading: hasSource ? loading : false,
-        error,
+    type UseMusicDataBase = {
+        retryWithNextAdapter: () => void;
+        activeAdapterIndex: number | null;
+        fetchTrackUrl: (
+            trackId: string,
+            signal?: AbortSignal,
+        ) => Promise<string | null>;
+    };
+    type UseMusicDataResult = UseMusicDataBase &
+        (
+            | {
+                  status: "idle";
+                  audioList: MusicTrack[];
+                  loading: false;
+                  error: null;
+              }
+            | {
+                  status: "loading";
+                  audioList: MusicTrack[];
+                  loading: true;
+                  error: null;
+              }
+            | {
+                  status: "error";
+                  audioList: MusicTrack[];
+                  loading: false;
+                  error: MusicDataError;
+              }
+            | {
+                  status: "ready";
+                  audioList: MusicTrack[];
+                  loading: false;
+                  error: null;
+              }
+        );
+
+    const base: UseMusicDataBase = {
         retryWithNextAdapter,
         activeAdapterIndex,
         fetchTrackUrl,
     };
+
+    if (!hasSource) {
+        return {
+            ...base,
+            status: "idle",
+            audioList: [],
+            loading: false,
+            error: null,
+        } satisfies UseMusicDataResult;
+    }
+    if (loading) {
+        return {
+            ...base,
+            status: "loading",
+            audioList,
+            loading: true,
+            error: null,
+        } satisfies UseMusicDataResult;
+    }
+    if (error !== null) {
+        return {
+            ...base,
+            status: "error",
+            audioList,
+            loading: false,
+            error,
+        } satisfies UseMusicDataResult;
+    }
+    return {
+        ...base,
+        status: "ready",
+        audioList,
+        loading: false,
+        error: null,
+    } satisfies UseMusicDataResult;
 };

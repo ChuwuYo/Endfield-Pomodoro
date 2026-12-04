@@ -20,6 +20,9 @@ export const useModalA11y = (
 
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
+        const appRoot = document.getElementById("root");
+        const prevInert = appRoot?.inert ?? false;
+        if (appRoot) appRoot.inert = true;
 
         const container = containerRef.current;
         const focusables = () =>
@@ -55,6 +58,7 @@ export const useModalA11y = (
 
             const first = items[0];
             const last = items[items.length - 1];
+            if (!first || !last) return;
             const active = document.activeElement;
             const activeInside =
                 active instanceof Node && container.contains(active);
@@ -79,6 +83,7 @@ export const useModalA11y = (
         return () => {
             document.removeEventListener("keydown", onKeyDown);
             document.body.style.overflow = prevOverflow;
+            if (appRoot) appRoot.inert = prevInert;
             previousFocusRef.current?.focus?.();
         };
     }, [open, onClose, containerRef]);

@@ -56,7 +56,9 @@ describe("ThemeSelector", () => {
     it("picking an option applies that theme", () => {
         const { onThemeChange } = setup(ThemePreset.AZURE);
         fireEvent.click(screen.getByRole("combobox"));
-        fireEvent.click(screen.getAllByRole("option")[0]);
+        const firstOption = screen.getAllByRole("option")[0];
+        expect(firstOption).toBeDefined();
+        if (firstOption) fireEvent.click(firstOption);
         expect(onThemeChange).toHaveBeenCalledWith(ThemePreset.INDUSTRIAL);
     });
 });

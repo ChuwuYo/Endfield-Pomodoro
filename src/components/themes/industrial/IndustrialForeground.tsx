@@ -5,6 +5,7 @@ const INDUSTRIAL_RING_RADIUS = 100;
 
 export const IndustrialForeground: React.FC = () => {
     const ringRef = useRef<HTMLDivElement>(null);
+    const pingRef = useRef<HTMLDivElement>(null);
 
     useEffect(
         () =>
@@ -14,9 +15,15 @@ export const IndustrialForeground: React.FC = () => {
                         ringRef.current.style.opacity = "1";
                         ringRef.current.style.transform = `translate3d(${x - INDUSTRIAL_RING_RADIUS}px, ${y - INDUSTRIAL_RING_RADIUS}px, 0)`;
                     }
+                    if (pingRef.current) {
+                        pingRef.current.style.animationPlayState = "running";
+                    }
                 },
                 () => {
                     if (ringRef.current) ringRef.current.style.opacity = "0";
+                    if (pingRef.current) {
+                        pingRef.current.style.animationPlayState = "paused";
+                    }
                 },
             ),
         [],
@@ -26,7 +33,7 @@ export const IndustrialForeground: React.FC = () => {
         <div className="fixed inset-0 pointer-events-none z-50">
             <div
                 ref={ringRef}
-                className="absolute top-0 left-0 transition-opacity duration-300 will-change-transform"
+                className="absolute top-0 left-0 transition-opacity duration-300"
                 style={{
                     opacity: 0,
                     transform: `translate3d(${-INDUSTRIAL_RING_RADIUS}px, ${-INDUSTRIAL_RING_RADIUS}px, 0)`,
@@ -34,7 +41,11 @@ export const IndustrialForeground: React.FC = () => {
                     height: `${INDUSTRIAL_RING_RADIUS * 2}px`,
                 }}
             >
-                <div className="w-full h-full border-4 border-theme-primary/20 rounded-full animate-ping-slow"></div>
+                <div
+                    ref={pingRef}
+                    className="w-full h-full border-4 border-theme-primary/20 rounded-full animate-ping-slow"
+                    style={{ animationPlayState: "paused" }}
+                ></div>
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 border-2 border-theme-primary/40 rounded-sm rotate-45"></div>
             </div>
             <div

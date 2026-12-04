@@ -10,18 +10,19 @@ import {
     requestPwaUpdatePrompt,
 } from "../utils/pwaRegistration";
 import { type SnackbarTone, useSnackbar } from "./snackbar";
-import { Button } from "./ui";
+import { Button, Icon, type IconName } from "./ui";
 
 const MANUAL_UPDATE_SNACKBAR_ID = "pwa-manual-update-check";
 
 const STATUS_VIEW: Record<
     ManualUpdateCheckStatus,
-    { labelKey: TranslationKey; icon: string }
+    { labelKey: TranslationKey; icon: IconName; spin?: boolean }
 > = {
     idle: { labelKey: "CHECK_UPDATE", icon: "ri-refresh-line" },
     checking: {
         labelKey: "CHECKING_UPDATE",
-        icon: "ri-loader-4-line animate-spin",
+        icon: "ri-loader-4-line",
+        spin: true,
     },
     latest: { labelKey: "UPDATE_LATEST", icon: "ri-checkbox-circle-line" },
     found: { labelKey: "UPDATE_FOUND", icon: "ri-download-2-line" },
@@ -66,12 +67,12 @@ export const SettingsUpdateSection: React.FC<SettingsUpdateSectionProps> = ({
 
     return (
         <div className="space-y-4">
-            <h3 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
+            <h2 className="text-theme-primary font-ui-mono text-ui-sm uppercase border-b border-theme-highlight pb-2 flex justify-between">
                 <span>{t("APP_UPDATE")}</span>
                 <span className="text-ui-micro opacity-50">
                     CONFIG_SECTOR_05
                 </span>
-            </h3>
+            </h2>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <span className="block text-ui-micro font-ui-mono text-theme-dim uppercase tracking-ui-wider">
                     {t("CHECK_UPDATE_HINT")}
@@ -83,10 +84,10 @@ export const SettingsUpdateSection: React.FC<SettingsUpdateSectionProps> = ({
                     aria-busy={isChecking}
                     className="px-4 py-1.5 text-ui-xs font-ui-mono tracking-ui-wider w-fit self-end md:self-auto"
                 >
-                    <i
-                        className={`${view.icon} icon-ui-md`}
-                        aria-hidden="true"
-                    ></i>
+                    <Icon
+                        name={view.icon}
+                        className={`icon-ui-md${view.spin ? " animate-spin" : ""}`}
+                    />
                     <span>{t(view.labelKey)}</span>
                 </Button>
             </div>

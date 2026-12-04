@@ -23,3 +23,10 @@ html[data-theme="MATRIX"] .matrix-rain-column {
     animation-timing-function: linear;
     animation-iteration-count: infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="MATRIX"] .matrix-rain-column {
+        animation: none;
+        opacity: 0.6;
+    }
+}

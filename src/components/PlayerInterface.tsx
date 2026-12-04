@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { SECONDS_PER_MINUTE } from "../constants";
 import { Language, PlayMode } from "../types";
 import { useTranslation } from "../utils/i18n";
+import { Icon } from "./ui";
 
 export interface PlayerInterfaceProps {
     isPlaying: boolean;
@@ -48,7 +49,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     currentIndex,
     playMode,
     language,
-    isLoading = false,
+    isLoading: rawIsLoading,
     onPlayPause,
     onNext,
     onPrev,
@@ -56,19 +57,22 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     onVolumeChange,
     onModeToggle,
     onPlaylistToggle,
-    playlistOpen = false,
+    playlistOpen,
     playlistPanelId,
 }) => {
+    const isLoading = rawIsLoading ?? false;
+    const resolvedPlaylistOpen = playlistOpen ?? false;
     const t = useTranslation(language);
     const isDraggingRef = useRef(false);
     const isVolumeDraggingRef = useRef(false);
+    const progressRectRef = useRef<DOMRect | null>(null);
+    const volumeRectRef = useRef<DOMRect | null>(null);
+    const dragTimeRef = useRef<number | null>(null);
+    const dragVolumeRef = useRef<number | null>(null);
     const previousVolumeRef = useRef<number>(0.5);
     const [dragTime, setDragTime] = useState<number | null>(null);
     const [dragVolume, setDragVolume] = useState<number | null>(null);
-    const [displayCoverUrl, setDisplayCoverUrl] = useState<string | undefined>(
-        coverUrl,
-    );
-    const coverLoadIdRef = useRef(0);
+    const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
 
     const onSeekRef = useRef(onSeek);
     const onVolumeChangeRef = useRef(onVolumeChange);
@@ -83,19 +87,6 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     useEffect(() => {
         durationRef.current = duration;
     }, [duration]);
-
-    useEffect(() => {
-        if (!coverUrl || coverUrl === displayCoverUrl) return;
-
-        const loadId = ++coverLoadIdRef.current;
-        const img = new Image();
-        img.onload = () => {
-            if (coverLoadIdRef.current === loadId) {
-                setDisplayCoverUrl(coverUrl);
-            }
-        };
-        img.src = coverUrl;
-    }, [coverUrl, displayCoverUrl]);
 
     useEffect(() => {
         if (volume > 0) {
@@ -124,38 +115,64 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
     ) => {
         const d = durationRef.current;
         if (!Number.isFinite(d) || d <= 0) return;
-        const rect = element.getBoundingClientRect();
+        const rect = progressRectRef.current ?? element.getBoundingClientRect();
         if (rect.width <= 0) return;
         const clickX = clamp(clientX - rect.left, 0, rect.width);
-        setDragTime((clickX / rect.width) * d);
+        const nextTime = (clickX / rect.width) * d;
+        dragTimeRef.current = nextTime;
+        setDragTime(nextTime);
     };
 
     const updateVolumeFromPointer = (
         clientX: number,
         element: HTMLDivElement,
     ) => {
-        const rect = element.getBoundingClientRect();
+        const rect = volumeRectRef.current ?? element.getBoundingClientRect();
         if (rect.width <= 0) return;
         const clickX = clamp(clientX - rect.left, 0, rect.width);
-        setDragVolume(clamp(clickX / rect.width, 0, 1));
+        const nextVolume = clamp(clickX / rect.width, 0, 1);
+        dragVolumeRef.current = nextVolume;
+        setDragVolume(nextVolume);
     };
 
     const finishProgressDrag = () => {
         if (!isDraggingRef.current) return;
         isDraggingRef.current = false;
-        setDragTime((prev) => {
-            if (prev !== null && Number.isFinite(prev)) onSeekRef.current(prev);
-            return null;
-        });
+        progressRectRef.current = null;
+        const committedTime = dragTimeRef.current;
+        dragTimeRef.current = null;
+        setDragTime(null);
+        if (committedTime !== null && Number.isFinite(committedTime)) {
+            onSeekRef.current(committedTime);
+        }
+    };
+
+    const cancelProgressDrag = () => {
+        if (!isDraggingRef.current) return;
+        isDraggingRef.current = false;
+        progressRectRef.current = null;
+        dragTimeRef.current = null;
+        setDragTime(null);
     };
 
     const finishVolumeDrag = () => {
         if (!isVolumeDraggingRef.current) return;
         isVolumeDraggingRef.current = false;
-        setDragVolume((prev) => {
-            if (prev !== null) onVolumeChangeRef.current(prev);
-            return null;
-        });
+        volumeRectRef.current = null;
+        const committedVolume = dragVolumeRef.current;
+        dragVolumeRef.current = null;
+        setDragVolume(null);
+        if (committedVolume !== null && Number.isFinite(committedVolume)) {
+            onVolumeChangeRef.current(committedVolume);
+        }
+    };
+
+    const cancelVolumeDrag = () => {
+        if (!isVolumeDraggingRef.current) return;
+        isVolumeDraggingRef.current = false;
+        volumeRectRef.current = null;
+        dragVolumeRef.current = null;
+        setDragVolume(null);
     };
 
     const handleProgressPointerDown = (
@@ -167,6 +184,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
         e.preventDefault();
         e.currentTarget.focus();
         isDraggingRef.current = true;
+        progressRectRef.current = e.currentTarget.getBoundingClientRect();
         e.currentTarget.setPointerCapture(e.pointerId);
         updateProgressFromPointer(e.clientX, e.currentTarget);
     };
@@ -184,6 +202,15 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
             e.currentTarget.releasePointerCapture(e.pointerId);
         }
         finishProgressDrag();
+    };
+
+    const handleProgressPointerCancel = (
+        e: React.PointerEvent<HTMLDivElement>,
+    ) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        cancelProgressDrag();
     };
 
     const handleProgressKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -216,6 +243,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
         e.preventDefault();
         e.currentTarget.focus();
         isVolumeDraggingRef.current = true;
+        volumeRectRef.current = e.currentTarget.getBoundingClientRect();
         e.currentTarget.setPointerCapture(e.pointerId);
         updateVolumeFromPointer(e.clientX, e.currentTarget);
     };
@@ -231,6 +259,15 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
             e.currentTarget.releasePointerCapture(e.pointerId);
         }
         finishVolumeDrag();
+    };
+
+    const handleVolumePointerCancel = (
+        e: React.PointerEvent<HTMLDivElement>,
+    ) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        cancelVolumeDrag();
     };
 
     const handleVolumeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -258,7 +295,8 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
 
     const displayTime = dragTime !== null ? dragTime : safeCurrentTime;
     const displayVolume = dragVolume !== null ? dragVolume : volume;
-    const renderedCoverUrl = coverUrl ? displayCoverUrl : undefined;
+    const renderedCoverUrl =
+        coverUrl && failedCoverUrl !== coverUrl ? coverUrl : undefined;
     const progressValueNow = Math.round(
         Number.isFinite(displayTime) ? displayTime : 0,
     );
@@ -274,7 +312,9 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         </span>
                         {currentTrackName ? (
                             <div className="flex flex-col mt-1">
-                                <div className="text-ui-sm font-ui-mono text-theme-primary truncate animate-pulse-fast leading-ui-tight">
+                                <div
+                                    className={`text-ui-sm font-ui-mono text-theme-primary truncate leading-ui-tight ${isPlaying ? "animate-pulse-fast" : ""}`}
+                                >
                                     {isPlaying ? "► " : "❚❚ "}{" "}
                                     {currentTrackName}
                                 </div>
@@ -299,15 +339,19 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
 
                 <div className="flex items-center gap-3">
                     {renderedCoverUrl && (
-                        <div
-                            className="w-12 h-12 rounded-full border border-theme-primary/30 bg-cover bg-center shrink-0 animate-spin-slow"
+                        <img
+                            src={renderedCoverUrl}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            decoding="async"
+                            onError={() => setFailedCoverUrl(renderedCoverUrl)}
+                            className="w-12 h-12 rounded-full border border-theme-primary/30 object-cover shrink-0 animate-spin-slow"
                             style={{
-                                backgroundImage: `url(${renderedCoverUrl})`,
                                 animationPlayState: isPlaying
                                     ? "running"
                                     : "paused",
                             }}
-                        ></div>
+                        />
                     )}
 
                     <div className="flex-1 flex items-center justify-center px-2">
@@ -334,25 +378,28 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                                 onPointerDown={handleProgressPointerDown}
                                 onPointerMove={handleProgressPointerMove}
                                 onPointerUp={handleProgressPointerUp}
-                                onPointerCancel={handleProgressPointerUp}
+                                onPointerCancel={handleProgressPointerCancel}
+                                onLostPointerCapture={cancelProgressDrag}
                                 onKeyDown={handleProgressKeyDown}
                             >
                                 {hasFiniteDuration &&
                                     displayTime / duration > 0.01 && (
                                         <div
-                                            className="h-full bg-theme-primary/80 relative pointer-events-none"
+                                            className="w-full h-full origin-left bg-theme-primary/80 relative pointer-events-none"
                                             style={{
-                                                width: `${(displayTime / duration) * 100}%`,
-                                                filter: "drop-shadow(0 0 4px rgba(var(--color-primary), 0.6))",
+                                                transform: `scaleX(${clamp(displayTime / duration, 0, 1)})`,
+                                                filter: "drop-shadow(0 0 4px color-mix(in srgb, var(--color-primary) 60%, transparent))",
                                             }}
                                         >
-                                            <div className="absolute inset-0 bg-gradient-to-r from-theme-primary/20 to-transparent animate-pulse-fast"></div>
+                                            <div
+                                                className={`absolute inset-0 bg-gradient-to-r from-theme-primary/20 to-transparent ${isPlaying ? "animate-pulse-fast" : ""}`}
+                                            ></div>
                                         </div>
                                     )}
                             </div>
 
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                <div className="flex items-center gap-2 px-2 bg-black/60 backdrop-blur-sm rounded">
+                                <div className="flex items-center gap-2 px-2 bg-black/75 rounded">
                                     <span
                                         className="text-ui-micro md:text-ui-xs font-ui-mono text-white font-bold"
                                         style={{
@@ -389,10 +436,10 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         className="p-1.5 border border-theme-dim text-theme-dim hover:text-theme-primary hover:border-theme-primary transition-colors rounded-sm cursor-pointer"
                         title={t("PLAYLIST_BUTTON")}
                         aria-label={t("PLAYLIST_BUTTON")}
-                        aria-expanded={playlistOpen}
+                        aria-expanded={resolvedPlaylistOpen}
                         aria-controls={playlistPanelId}
                     >
-                        <i className="ri-play-list-line icon-ui-md"></i>
+                        <Icon name="ri-play-list-line" className="icon-ui-md" />
                     </button>
 
                     <button
@@ -408,11 +455,20 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         aria-label={t("TOGGLE_MODE")}
                     >
                         {playMode === PlayMode.SEQUENCE ? (
-                            <i className="ri-repeat-line icon-ui-md"></i>
+                            <Icon
+                                name="ri-repeat-line"
+                                className="icon-ui-md"
+                            />
                         ) : playMode === PlayMode.LOOP ? (
-                            <i className="ri-repeat-one-line icon-ui-md"></i>
+                            <Icon
+                                name="ri-repeat-one-line"
+                                className="icon-ui-md"
+                            />
                         ) : (
-                            <i className="ri-shuffle-line icon-ui-md"></i>
+                            <Icon
+                                name="ri-shuffle-line"
+                                className="icon-ui-md"
+                            />
                         )}
                     </button>
                 </div>
@@ -426,10 +482,12 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                     title={t("PREVIOUS_TRACK_TOOLTIP")}
                     aria-label={t("PREVIOUS_TRACK_TOOLTIP")}
                 >
-                    <i className="ri-skip-back-line icon-ui-xl"></i>
+                    <Icon name="ri-skip-back-line" className="icon-ui-xl" />
                 </button>
 
                 <button
+                    data-play-pause=""
+                    data-playing={isPlaying ? "true" : "false"}
                     onClick={onPlayPause}
                     disabled={playlistCount === 0}
                     className={`w-14 h-9 flex items-center justify-center border transition-colors rounded-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${isPlaying ? "bg-theme-primary text-black border-theme-primary" : "border-theme-highlight text-theme-text hover:border-theme-primary"}`}
@@ -437,9 +495,9 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                     aria-label={t("PLAY_PAUSE")}
                 >
                     {isPlaying ? (
-                        <i className="ri-pause-line icon-ui-2xl"></i>
+                        <Icon name="ri-pause-line" className="icon-ui-2xl" />
                     ) : (
-                        <i className="ri-play-fill icon-ui-2xl"></i>
+                        <Icon name="ri-play-fill" className="icon-ui-2xl" />
                     )}
                 </button>
 
@@ -450,17 +508,16 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                     title={t("NEXT_TRACK")}
                     aria-label={t("NEXT_TRACK")}
                 >
-                    <i className="ri-skip-forward-line icon-ui-xl"></i>
+                    <Icon name="ri-skip-forward-line" className="icon-ui-xl" />
                 </button>
 
                 <div className="flex-1 h-9 flex items-center gap-2 px-2 border border-theme-highlight/30 rounded-sm bg-black/10">
-                    <i
-                        className={`${displayVolume === 0 ? "ri-volume-mute-line" : "ri-volume-up-line"} icon-ui-md text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors`}
-                        role="button"
+                    <button
+                        type="button"
+                        className="bg-transparent border-0 p-0 min-w-[24px] min-h-[24px] inline-flex items-center justify-center text-theme-dim hover:text-theme-primary shrink-0 cursor-pointer transition-colors"
                         aria-label={
                             displayVolume === 0 ? t("UNMUTE") : t("MUTE")
                         }
-                        tabIndex={0}
                         onClick={() => {
                             if (displayVolume === 0) {
                                 onVolumeChange(
@@ -471,7 +528,16 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                                 onVolumeChange(0);
                             }
                         }}
-                    ></i>
+                    >
+                        <Icon
+                            name={
+                                displayVolume === 0
+                                    ? "ri-volume-mute-line"
+                                    : "ri-volume-up-line"
+                            }
+                            className="icon-ui-md"
+                        />
+                    </button>
                     <div
                         role="slider"
                         tabIndex={0}
@@ -480,12 +546,13 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         aria-valuemax={100}
                         aria-valuenow={volumeValueNow}
                         aria-valuetext={`${volumeValueNow}%`}
-                        className="w-full h-4 flex items-center relative group cursor-pointer touch-none"
+                        className="w-full min-h-[24px] flex items-center relative group cursor-pointer touch-none"
                         style={{ touchAction: "none" }}
                         onPointerDown={handleVolumePointerDown}
                         onPointerMove={handleVolumePointerMove}
                         onPointerUp={handleVolumePointerUp}
-                        onPointerCancel={handleVolumePointerUp}
+                        onPointerCancel={handleVolumePointerCancel}
+                        onLostPointerCapture={cancelVolumeDrag}
                         onKeyDown={handleVolumeKeyDown}
                     >
                         <div className="w-full h-1 bg-theme-highlight/30 relative rounded-full pointer-events-none">
@@ -503,7 +570,7 @@ const PlayerInterface: React.FC<PlayerInterfaceProps> = ({
                         ></div>
                         <div
                             aria-hidden="true"
-                            className={`absolute -top-7 px-1.5 py-0.5 rounded-sm border border-theme-highlight/50 bg-black/60 backdrop-blur-sm text-ui-3xs font-ui-mono text-white font-bold whitespace-nowrap pointer-events-none transition-opacity ${dragVolume !== null ? "opacity-100" : "opacity-0"}`}
+                            className={`absolute -top-7 px-1.5 py-0.5 rounded-sm border border-theme-highlight/50 bg-black/75 text-ui-3xs font-ui-mono text-white font-bold whitespace-nowrap pointer-events-none transition-opacity ${dragVolume !== null ? "opacity-100" : "opacity-0"}`}
                             style={{
                                 left: `${displayVolume * 100}%`,
                                 transform: "translateX(-50%)",

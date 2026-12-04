@@ -9,13 +9,20 @@ export async function asyncPool<T, R>(
     }
 
     const ret: Promise<R>[] = [];
-    const executing = new Set<Promise<R>>();
+    const executing = new Set<Promise<void>>();
 
     for (const item of items) {
         const p = Promise.resolve().then(() => fn(item));
         ret.push(p);
 
-        const e: Promise<R> = p.finally(() => executing.delete(e));
+        const e = p.then(
+            () => {
+                executing.delete(e);
+            },
+            () => {
+                executing.delete(e);
+            },
+        );
         executing.add(e);
         if (executing.size >= limit) {
             await Promise.race(executing);
