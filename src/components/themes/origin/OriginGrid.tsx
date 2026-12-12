@@ -16,15 +16,7 @@ export const OriginGrid = () => (
             }}
         ></div>
         <div
-            className="absolute -left-2 font-ui-sans font-bold leading-ui-none select-none"
-            style={{
-                bottom: "calc(var(--footer-h, 0px) - 0.2em)",
-                fontSize: "clamp(5rem, 16vw, 14rem)",
-                letterSpacing: "-0.02em",
-                color: "transparent",
-                WebkitTextStroke:
-                    "1px color-mix(in srgb, var(--color-dim) 22%, transparent)",
-            }}
+            className="ef-wordmark absolute -left-2 font-ui-sans font-bold leading-ui-none select-none"
             aria-hidden="true"
         >
             ENDFIELD

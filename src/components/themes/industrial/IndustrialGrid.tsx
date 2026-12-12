@@ -18,14 +18,6 @@ export const IndustrialGrid = () => (
         </div>
         <div
             className="ef-focus-word absolute right-6 top-1/2 -translate-y-1/2 hidden 2xl:block font-ui-sans font-bold leading-ui-none select-none"
-            style={{
-                fontSize: "clamp(4rem, 9vw, 8rem)",
-                writingMode: "vertical-rl",
-                color: "transparent",
-                WebkitTextStroke:
-                    "1px color-mix(in srgb, var(--color-dim) 25%, transparent)",
-                opacity: 0.8,
-            }}
             aria-hidden="true"
         >
             FOCUS

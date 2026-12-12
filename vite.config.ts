@@ -52,27 +52,33 @@ const CJK_FAMILIES: Array<[string, string]> = [
     ["KO", "Noto Sans KR"],
 ];
 
+// 首屏会用到的 700 字重：缺字重时浏览器合成粗体，字形轮廓被扩张
+const PRELOAD_FONT_PATTERNS = [
+    /^assets\/jetbrains-mono-latin-700-normal-.*\.woff2$/,
+    /^assets\/rajdhani-latin-700-normal-.*\.woff2$/,
+];
+
 /** 注入首屏 LCP 字体预加载与外置引导脚本（主题首帧防闪烁 + 按语言预加载 CJK CSS） */
 const bootstrapAndPreloadPlugin = (): Plugin => {
-    let lcpFontHref: string | null = null;
+    let preloadFontHrefs: string[] = [];
     let bootstrapHref: string | null = null;
 
     return {
         name: "bootstrap-and-preload",
         apply: "build",
         generateBundle(_options, bundle) {
-            lcpFontHref = null;
+            preloadFontHrefs = [];
             bootstrapHref = null;
             const cjkMap: Record<string, string[]> = {};
+            const fontHrefs = new Map<number, string>();
 
             for (const [fileName, item] of Object.entries(bundle)) {
                 if (item.type !== "asset") continue;
-                if (
-                    /^assets\/jetbrains-mono-latin-700-normal-.*\.woff2$/.test(
-                        fileName,
-                    )
-                ) {
-                    lcpFontHref = `/${fileName}`;
+                const fontIndex = PRELOAD_FONT_PATTERNS.findIndex((pattern) =>
+                    pattern.test(fileName),
+                );
+                if (fontIndex >= 0) {
+                    fontHrefs.set(fontIndex, `/${fileName}`);
                 } else if (/^assets\/(400|700)-[^/]+\.css$/.test(fileName)) {
                     const source =
                         typeof item.source === "string"
@@ -87,6 +93,9 @@ const bootstrapAndPreloadPlugin = (): Plugin => {
                     }
                 }
             }
+            preloadFontHrefs = [...fontHrefs.entries()]
+                .sort(([a], [b]) => a - b)
+                .map(([, href]) => href);
 
             const cjkPreloadScript =
                 Object.keys(cjkMap).length > 0
@@ -104,11 +113,16 @@ const bootstrapAndPreloadPlugin = (): Plugin => {
             order: "post",
             handler(html) {
                 let next = html;
-                if (lcpFontHref) {
-                    const preloadTag = `<link rel="preload" as="font" type="font/woff2" crossorigin href="${lcpFontHref}">`;
+                if (preloadFontHrefs.length > 0) {
+                    const preloadTags = preloadFontHrefs
+                        .map(
+                            (href) =>
+                                `<link rel="preload" as="font" type="font/woff2" crossorigin href="${href}">`,
+                        )
+                        .join("\n  ");
                     next = next.replace(
                         /(<meta\s+charset=["']UTF-8["']\s*\/?>)/i,
-                        `$1\n  ${preloadTag}`,
+                        `$1\n  ${preloadTags}`,
                     );
                 }
                 if (bootstrapHref) {

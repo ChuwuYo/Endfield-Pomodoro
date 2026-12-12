@@ -59,3 +59,14 @@ html[data-theme="INDUSTRIAL"] .ef-btn--primary {
         transparent 1px 6px
     );
 }
+
+/* 描边画在字形轮廓上：字体回退时禁止合成粗体，否则轮廓被扩张、描边明显变粗 */
+html[data-theme="INDUSTRIAL"] .ef-focus-word {
+    font-size: clamp(4rem, 9vw, 8rem);
+    writing-mode: vertical-rl;
+    color: transparent;
+    -webkit-text-stroke: 1px
+        color-mix(in srgb, var(--color-dim) 25%, transparent);
+    font-synthesis: none;
+    opacity: 0.8;
+}

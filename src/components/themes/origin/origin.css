@@ -116,3 +116,14 @@ html[data-theme="ORIGIN"] .ef-btn--secondary {
 html[data-theme="ORIGIN"] .ef-btn--ghost:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
+
+/* 描边画在字形轮廓上：字体回退时禁止合成粗体，否则轮廓被扩张、描边明显变粗 */
+html[data-theme="ORIGIN"] .ef-wordmark {
+    bottom: calc(var(--footer-h, 0px) - 0.2em);
+    font-size: clamp(5rem, 16vw, 14rem);
+    letter-spacing: -0.02em;
+    color: transparent;
+    -webkit-text-stroke: 1px
+        color-mix(in srgb, var(--color-dim) 22%, transparent);
+    font-synthesis: none;
+}
